@@ -1,0 +1,19 @@
+name: Feature or Portal Preset Request
+description: Propose a new HTML5 portal preset, short-video safe-zone preset, or lint rule
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: input
+    id: portal
+    attributes:
+      label: Target Portal or Video Platform
+      placeholder: "e.g. Discord Activities, YouTube Playables, TikTok Ads 9:16"
+    validations:
+      required: true
+  - type: textarea
+    id: spec
+    attributes:
+      label: Public Documentation Link & Packaging / Media Constraints
+      description: Link to official developer documentation for bundle limits, allowed SDK domains, or video specs.
+    validations:
+      required: true

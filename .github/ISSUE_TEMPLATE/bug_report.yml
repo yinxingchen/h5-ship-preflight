@@ -1,0 +1,32 @@
+name: Bug Report
+description: Report a false positive, false negative, or crash in h5-ship-preflight
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: Thanks for taking the time to report an issue! Please avoid pasting private credentials or proprietary source code.
+  - type: input
+    id: version
+    attributes:
+      label: h5-ship-preflight & Python Version
+      placeholder: "h5-ship-preflight 0.1.0, Python 3.12, Windows 11 / Ubuntu 24.04"
+    validations:
+      required: true
+  - type: dropdown
+    id: command
+    attributes:
+      label: Subcommand
+      options:
+        - check-build
+        - check-media
+        - list-platforms / list-media-presets
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Minimal Reproduction & Expected Behavior
+      description: Command invoked, actual JSON/text output, and what you expected instead.
+    validations:
+      required: true
