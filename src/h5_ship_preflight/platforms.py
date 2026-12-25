@@ -173,6 +173,14 @@ def resolve_platforms(spec: str | list[str]) -> list[PlatformProfile]:
     if not tokens or "all" in tokens:
         return list(PLATFORMS.values())
 
+    expanded: list[str] = []
+    for tok in tokens:
+        if tok == "web":
+            expanded.extend(["crazygames", "poki", "playgama", "itchio", "taptap-h5"])
+        else:
+            expanded.append(tok)
+    tokens = expanded
+
     resolved: list[PlatformProfile] = []
     seen: set[str] = set()
     for tok in tokens:

@@ -191,3 +191,14 @@ def test_css_traps_git_dir_and_case_collision_zip(tmp_path: Path) -> None:
         zf.writestr("assets/icon.png", _make_png(16, 16))
     rep_c = check_build(czip, platforms="itchio")
     assert any(f.rule_id == "PATH_CASE_COLLISION" for f in rep_c.findings)
+
+
+def test_auto_and_web_platform_resolution() -> None:
+    repo_root = Path(__file__).resolve().parents[1]
+    rep_web = check_build(repo_root / "examples" / "clean-h5-game")
+    assert rep_web.error_count == 0
+    assert rep_web.targets == ["crazygames", "poki", "playgama", "itchio", "taptap-h5"]
+
+    rep_wx = check_build(repo_root / "examples" / "wechat-minigame-clean")
+    assert rep_wx.error_count == 0
+    assert rep_wx.targets == ["wechat-minigame"]

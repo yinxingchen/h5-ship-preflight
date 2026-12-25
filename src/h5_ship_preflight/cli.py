@@ -77,8 +77,8 @@ def build_parser() -> argparse.ArgumentParser:
     p_build.add_argument("path", help="Path to static build folder or .zip archive.")
     p_build.add_argument(
         "--platform", "-p",
-        default="all",
-        help="Comma-separated platforms (crazygames,poki,playgama,itchio,wechat-minigame,taptap-h5 or 'all').",
+        default="auto",
+        help="Target platform(s): 'auto' (default), 'web' (all 5 HTML5 web portals), 'all' (all 6 incl. wechat-minigame), or comma-separated keys.",
     )
     p_build.add_argument("--allow-script-domain", action="append", default=[], help="Extra allowed external script domain.")
     p_build.add_argument("--max-zip-mb", type=float, default=None, help="Override maximum ZIP size in MiB.")

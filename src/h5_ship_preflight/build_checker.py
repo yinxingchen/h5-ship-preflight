@@ -30,16 +30,20 @@ from .platforms import MB, PlatformProfile, resolve_platforms
 
 def check_build(
     target_path: str | Path,
-    platforms: str | list[str] = "all",
+    platforms: str | list[str] = "auto",
     *,
     extra_allowed_domains: list[str] | None = None,
     max_zip_mb_override: float | None = None,
 ) -> CheckReport:
     path = Path(target_path)
-    profiles: list[PlatformProfile] = resolve_platforms(platforms)
-    report = CheckReport(command="check-build", input_path=str(path), targets=[p.key for p in profiles])
-
     vfiles, zip_size, raw_backslashes, unwrapped_top_dir = load_bundle(path)
+    if platforms == "auto" or platforms == ["auto"]:
+        names = {f.rel_path for f in vfiles}
+        auto_spec = "wechat-minigame" if ("game.json" in names and "index.html" not in names) else "web"
+        profiles: list[PlatformProfile] = resolve_platforms(auto_spec)
+    else:
+        profiles = resolve_platforms(platforms)
+    report = CheckReport(command="check-build", input_path=str(path), targets=[p.key for p in profiles])
     total_uncompressed = sum(f.size_bytes for f in vfiles)
     largest = max(vfiles, key=lambda f: f.size_bytes, default=None)
     img_files = [f for f in vfiles if posixpath.splitext(f.rel_path)[1].lower() in IMAGE_EXTENSIONS]
