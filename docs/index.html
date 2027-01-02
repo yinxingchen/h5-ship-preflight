@@ -1,0 +1,2388 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230d3d35'/%3E%3Ctext x='16' y='21' text-anchor='middle' fill='%2310e8a8' font-family='monospace' font-size='14' font-weight='800'%3EH5%3C/text%3E%3C/svg%3E">
+<title>H5 Ship Preflight · 0.5秒试跑坏包与 README 过检徽章工作台</title>
+<meta name="description" content="纯前端离线 H5 游戏发版预检工具：没带现成包也能 0.5 秒一键试跑内置真实被打回 H5 坏包（缺少根目录 index.html、静态资源超体积预警、9:16 竖屏安全区越界），即出红绿对照清单与修复建议，支持导出 JSON/HTML 自检报告，全绿过检后一键复制 README Markdown 徽章。">
+<style>
+:root{
+  --bg:#070b13;
+  --bg-2:#0d1423;
+  --card:#111a2d;
+  --card-2:#16223a;
+  --line:#243454;
+  --line-strong:#354d7a;
+  --fg:#eef4ff;
+  --muted:#9bb1d4;
+  --dim:#7187ad;
+  --green:#10e8a8;
+  --green-bg:rgba(16,232,168,.12);
+  --green-bd:rgba(16,232,168,.48);
+  --red:#ff4d6d;
+  --red-bg:rgba(255,77,109,.13);
+  --red-bd:rgba(255,77,109,.52);
+  --amber:#ffb74d;
+  --amber-bg:rgba(255,183,77,.13);
+  --amber-bd:rgba(255,183,77,.48);
+  --cyan:#38d9f5;
+  --mono:"JetBrains Mono","Cascadia Mono",Consolas,ui-monospace,monospace;
+  --sans:"PingFang SC","Microsoft YaHei UI","Segoe UI",system-ui,-apple-system,sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--fg);font:13.5px/1.48 var(--sans);-webkit-font-smoothing:antialiased;overflow-x:hidden}
+a{color:var(--cyan);text-decoration:none}
+a:hover{text-decoration:underline}
+button,input,select,textarea{font:inherit;color:inherit}
+
+/* Compact Top Bar */
+.topbar{
+  position:sticky;top:0;z-index:40;
+  background:rgba(7,11,19,.95);
+  backdrop-filter:blur(10px);
+  border-bottom:1px solid var(--line);
+}
+.topbar-in{
+  max-width:1200px;margin:0 auto;padding:7px 14px;
+  display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;
+}
+.brand{display:flex;align-items:center;gap:8px;font-weight:800;font-size:14.5px}
+.brand-mark{
+  width:25px;height:25px;border-radius:7px;
+  background:linear-gradient(135deg,#0d3d35,#163259);
+  border:1px solid var(--green-bd);
+  display:grid;place-items:center;color:var(--green);font-family:var(--mono);font-size:12px;font-weight:800;
+}
+.nav-pill{
+  font-size:11.5px;padding:2px 9px;border-radius:999px;
+  border:1px solid var(--green-bd);background:var(--green-bg);color:var(--green);font-weight:700;
+}
+.nav-right{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.nav-link{font-size:12px;color:var(--muted);padding:4px 7px;border-radius:6px}
+.nav-link:hover{color:var(--fg);background:var(--card);text-decoration:none}
+@media(max-width:760px){.nav-link{display:none}}
+
+.btn{
+  display:inline-flex;align-items:center;justify-content:center;gap:6px;
+  padding:6px 11px;border-radius:8px;border:1px solid var(--line-strong);
+  background:var(--card-2);color:var(--fg);font-size:12px;font-weight:700;
+  cursor:pointer;transition:border-color .14s ease,background .14s ease,transform .06s ease;
+  white-space:nowrap;
+}
+.btn:hover{border-color:var(--cyan);background:#1c2b4b;text-decoration:none}
+.btn:active{transform:translateY(1px)}
+.btn-pri{background:var(--green);border-color:var(--green);color:#041b15;font-weight:800}
+.btn-pri:hover{background:#35f2ba;border-color:#35f2ba;color:#041b15}
+.btn-hero-fault{
+  background:linear-gradient(135deg,#ff4d6d,#e63956);
+  border-color:#ff7a92;color:#fff;font-weight:800;
+  padding:8px 14px;font-size:12.5px;
+  box-shadow:0 4px 16px rgba(255,77,109,.32);
+}
+.btn-hero-fault:hover{background:linear-gradient(135deg,#ff637f,#f04360);border-color:#ffb0be;color:#fff}
+.btn-fail{background:rgba(255,77,109,.18);border-color:var(--red-bd);color:#ffd5dd}
+.btn-fail:hover{background:rgba(255,77,109,.3);border-color:var(--red);color:#fff}
+.btn-pass{background:rgba(16,232,168,.16);border-color:var(--green-bd);color:#caffef}
+.btn-pass:hover{background:rgba(16,232,168,.28);border-color:var(--green);color:#fff}
+.btn-cyan{background:rgba(56,217,245,.14);border-color:rgba(56,217,245,.45);color:#ccf6ff}
+.btn-cyan:hover{background:rgba(56,217,245,.25);border-color:var(--cyan);color:#fff}
+.lang-btn{
+  padding:4px 9px;border-radius:7px;border:1px solid var(--line-strong);
+  background:var(--card);color:var(--fg);font-size:11.5px;font-weight:700;cursor:pointer;
+}
+.lang-btn:hover{border-color:var(--cyan)}
+
+.wrap{max-width:1200px;margin:0 auto;padding:10px 14px 48px}
+
+/* Above-the-Fold 0.0s / 0.5s Hero Trial Bar */
+.instant-bar{
+  background:linear-gradient(180deg,#121d33,#0d1526);
+  border:1px solid var(--line-strong);
+  border-radius:12px;
+  padding:10px 12px;
+  margin-bottom:9px;
+}
+.hero-cta-row{
+  display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;
+  padding-bottom:9px;margin-bottom:9px;border-bottom:1px solid var(--line);
+}
+.hero-left{display:flex;flex-direction:column;gap:4px;min-width:0;flex:1 1 320px}
+.instant-title-group{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.kicker{
+  font-family:var(--mono);font-size:10.5px;font-weight:800;letter-spacing:.3px;
+  padding:2px 7px;border-radius:5px;background:rgba(56,217,245,.14);
+  border:1px solid rgba(56,217,245,.4);color:var(--cyan);
+}
+.instant-title{margin:0;font-size:14.5px;font-weight:800;color:var(--fg)}
+.hero-sub{margin:0;font-size:12px;color:var(--muted)}
+.hero-actions{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+
+.state-switch{
+  display:inline-flex;align-items:center;gap:3px;
+  padding:2px;border-radius:8px;background:var(--bg);border:1px solid var(--line-strong);
+}
+.state-btn{
+  display:inline-flex;align-items:center;gap:5px;
+  padding:5px 10px;border-radius:6px;border:1px solid transparent;
+  background:transparent;color:var(--muted);font-size:11.5px;font-weight:800;
+  cursor:pointer;white-space:nowrap;
+}
+.state-btn:hover{color:var(--fg)}
+.state-btn.is-fault.active{background:rgba(255,77,109,.25);border-color:var(--red);color:#ffe2e8}
+.state-btn.is-fixed.active{background:rgba(16,232,168,.22);border-color:var(--green);color:#d7fff3}
+
+.btn-dot{width:7px;height:7px;border-radius:999px;display:inline-block;flex:0 0 auto}
+.btn-dot.red{background:var(--red);box-shadow:0 0 6px var(--red)}
+.btn-dot.green{background:var(--green);box-shadow:0 0 6px var(--green)}
+
+.sample-grid{
+  display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;
+}
+@media(max-width:900px){.sample-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:540px){.sample-grid{grid-template-columns:1fr}}
+.sample-card{
+  text-align:left;padding:7px 9px;border-radius:9px;
+  border:1px solid var(--line);background:var(--bg-2);
+  cursor:pointer;display:flex;flex-direction:column;gap:3px;min-width:0;
+  transition:border-color .14s ease,background .14s ease,box-shadow .14s ease;
+}
+.sample-card:hover{border-color:var(--line-strong);background:#131f36}
+.sample-card.active.state-fault{
+  border-color:var(--red);
+  background:linear-gradient(135deg,rgba(255,77,109,.18),rgba(13,20,35,.96));
+  box-shadow:0 0 0 1px rgba(255,77,109,.32);
+}
+.sample-card.active.state-fixed{
+  border-color:var(--green);
+  background:linear-gradient(135deg,rgba(16,232,168,.16),rgba(13,20,35,.96));
+  box-shadow:0 0 0 1px rgba(16,232,168,.3);
+}
+.sample-top{display:flex;align-items:center;justify-content:space-between;gap:5px}
+.sample-idx{font-family:var(--mono);font-size:10px;font-weight:800;color:var(--cyan)}
+.sample-badge{
+  font-family:var(--mono);font-size:9.5px;font-weight:800;padding:1px 5px;border-radius:4px;
+  background:rgba(255,77,109,.18);color:#ffb8c6;border:1px solid var(--red-bd);
+}
+.sample-card.active.state-fixed .sample-badge{
+  background:rgba(16,232,168,.18);color:#adffe5;border:1px solid var(--green-bd);
+}
+.sample-name{font-size:12px;font-weight:800;color:var(--fg);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sample-sub{font-family:var(--mono);font-size:10px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* Live Status Verdict Banner */
+.status-banner{
+  display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;
+  padding:8px 12px;border-radius:10px;margin-bottom:9px;
+  border:1px solid var(--line-strong);background:var(--card);
+}
+.status-banner.is-fail{background:linear-gradient(90deg,rgba(255,77,109,.2),rgba(22,16,32,.96));border-color:var(--red)}
+.status-banner.is-pass{background:linear-gradient(90deg,rgba(16,232,168,.18),rgba(12,25,36,.96));border-color:var(--green)}
+.status-left{display:flex;align-items:center;gap:9px;flex-wrap:wrap;min-width:0}
+.exit-pill{
+  font-family:var(--mono);font-size:11.5px;font-weight:800;padding:3px 9px;border-radius:6px;letter-spacing:.3px;
+}
+.is-fail .exit-pill{background:var(--red);color:#1f0409}
+.is-pass .exit-pill{background:var(--green);color:#031c15}
+.status-title{font-size:13px;font-weight:800}
+.is-fail .status-title{color:#ffd4dd}
+.is-pass .status-title{color:#c7ffed}
+.status-right{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-family:var(--mono);font-size:11px}
+.m-chip{padding:2px 8px;border-radius:6px;background:rgba(7,11,19,.7);border:1px solid var(--line);color:var(--muted)}
+.m-chip b{color:var(--fg)}
+.m-chip.bad{border-color:var(--red-bd);color:#ffb8c6}
+.m-chip.bad b{color:var(--red)}
+.m-chip.ok{border-color:var(--green-bd);color:#abffe4}
+.m-chip.ok b{color:var(--green)}
+
+/* All-Green README Pass Badge Card (Shown ONLY when all checks PASS / EXIT 0) */
+.badge-unlock-card{
+  margin-bottom:9px;padding:11px 13px;border-radius:11px;
+  border:1.5px solid var(--green);
+  background:linear-gradient(135deg,rgba(16,232,168,.14),rgba(11,22,36,.96));
+  display:flex;flex-direction:column;gap:8px;
+}
+.badge-unlock-head{
+  display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;
+}
+.badge-unlock-title{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.badge-unlock-title strong{font-size:13.5px;color:#d6fff2}
+.badge-unlock-title span{font-size:11.5px;color:#9ef7db}
+.badge-unlock-actions{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.badge-preview-row{
+  display:flex;align-items:center;gap:10px;flex-wrap:wrap;
+  padding:8px 10px;border-radius:8px;background:rgba(7,11,19,.78);border:1px solid rgba(16,232,168,.35);
+}
+.badge-md-box{
+  flex:1 1 360px;min-width:0;
+  padding:6px 9px;border-radius:6px;border:1px solid var(--line-strong);
+  background:#060a11;color:#b8f7e6;font-family:var(--mono);font-size:11px;line-height:1.45;
+  white-space:pre-wrap;word-break:break-all;margin:0;user-select:all;
+}
+
+/* Red vs Green Quick Comparison Strip */
+.compare-strip{
+  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;
+  margin-bottom:8px;
+}
+@media(max-width:740px){.compare-strip{grid-template-columns:1fr}}
+.cmp-item{
+  padding:6px 8px;border-radius:8px;border:1px solid var(--line);background:var(--bg-2);
+  display:flex;flex-direction:column;gap:3px;min-width:0;
+}
+.cmp-item.is-bad{border-color:var(--red-bd);background:rgba(255,77,109,.08)}
+.cmp-item.is-ok{border-color:var(--green-bd);background:rgba(16,232,168,.08)}
+.cmp-top{display:flex;align-items:center;justify-content:space-between;gap:5px}
+.cmp-label{font-size:11.5px;font-weight:800;color:var(--fg)}
+.cmp-tag{font-family:var(--mono);font-size:9.5px;font-weight:800;padding:1px 5px;border-radius:4px}
+.cmp-item.is-bad .cmp-tag{background:var(--red);color:#1f0409}
+.cmp-item.is-ok .cmp-tag{background:var(--green);color:#031c15}
+.cmp-diff{font-family:var(--mono);font-size:10.5px;color:var(--muted);line-height:1.35}
+.cmp-diff .bad-txt{color:#ff9eb0}
+.cmp-diff .ok-txt{color:#8cf7d4}
+
+/* Above-the-Fold Main Workbench */
+.workbench{
+  display:grid;
+  grid-template-columns:minmax(0,1.55fr) minmax(252px,0.75fr);
+  gap:10px;
+  align-items:start;
+}
+@media(max-width:860px){.workbench{grid-template-columns:1fr}}
+
+.panel{
+  background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 11px;min-width:0;
+}
+.panel-head{
+  display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;
+  margin-bottom:8px;padding-bottom:6px;border-bottom:1px solid var(--line);
+}
+.panel-title{font-size:13px;font-weight:800;display:flex;align-items:center;gap:7px}
+.dot{width:8px;height:8px;border-radius:999px;background:var(--cyan);display:inline-block}
+.dot.red{background:var(--red);box-shadow:0 0 7px var(--red)}
+.dot.green{background:var(--green);box-shadow:0 0 7px var(--green)}
+.file-pill{
+  font-family:var(--mono);font-size:10.5px;padding:2px 7px;border-radius:5px;
+  background:var(--bg);border:1px solid var(--line);color:var(--cyan);
+  max-width:280px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+}
+
+/* Rule Interception Cards */
+.rules-list{display:flex;flex-direction:column;gap:6px}
+.rule-row{
+  display:grid;grid-template-columns:54px minmax(0,1fr) auto;gap:8px;align-items:start;
+  padding:7px 9px;border-radius:8px;border:1px solid var(--line);background:var(--bg-2);
+}
+.rule-row.fail{border-color:var(--red);background:linear-gradient(90deg,rgba(255,77,109,.12),rgba(13,20,35,.95))}
+.rule-row.warn{border-color:var(--amber-bd);background:rgba(255,183,77,.09)}
+.rule-row.pass{border-color:rgba(16,232,168,.32);background:rgba(16,232,168,.05);padding:5px 9px}
+.badge{
+  font-family:var(--mono);font-size:10.5px;font-weight:800;text-align:center;
+  padding:2px 5px;border-radius:5px;letter-spacing:.3px;
+}
+.badge-fail{background:var(--red);color:#1e0409}
+.badge-warn{background:var(--amber);color:#201402}
+.badge-pass{background:var(--green);color:#031c15}
+.rule-head{font-size:12.5px;font-weight:800;color:var(--fg)}
+.rule-code{font-family:var(--mono);color:#fff}
+.rule-row.fail .rule-head{color:#ffe5ea}
+.rule-detail{
+  font-family:var(--mono);font-size:11.5px;color:#ffb0bf;margin-top:3px;
+  background:rgba(7,11,19,.84);padding:4px 7px;border-radius:5px;
+  border:1px solid rgba(255,77,109,.4);word-break:break-word;
+}
+.rule-row.warn .rule-detail{color:#ffe0a8;border-color:rgba(255,183,77,.32)}
+.rule-row.pass .rule-detail{
+  color:#9ef7db;border-color:rgba(16,232,168,.2);background:transparent;padding:0;margin-top:1px;border:0;
+}
+.rule-fix{
+  margin-top:4px;font-size:11.5px;line-height:1.42;color:#ccf3ff;
+  background:rgba(56,217,245,.08);border-left:2.5px solid var(--cyan);
+  padding:3px 7px;border-radius:0 5px 5px 0;
+}
+.rule-fix b{color:#fff}
+.rule-val{font-family:var(--mono);font-size:10.5px;color:var(--muted);white-space:nowrap}
+.rule-row.fail .rule-val{color:#ff9eb0;font-weight:700}
+.rule-row.pass .rule-val{color:#8cf7d4}
+
+/* Compact 6-Portal Budget Strip */
+.portal-strip{
+  display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:5px;margin-top:8px;
+}
+@media(max-width:680px){.portal-strip{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.portal-pill{
+  padding:4px 5px;border-radius:7px;border:1px solid var(--line);background:var(--bg-2);text-align:center;
+}
+.portal-pill.ok{border-color:var(--green-bd);background:var(--green-bg)}
+.portal-pill.bad{border-color:var(--red-bd);background:var(--red-bg)}
+.portal-name{font-size:10.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.portal-cap{font-family:var(--mono);font-size:9.5px;color:var(--muted);margin-top:1px}
+.portal-pill.ok .portal-cap{color:#a4fae0}
+.portal-pill.bad .portal-cap{color:#ffbac7}
+
+/* Compact Local Dropzone Bar */
+.dropzone{
+  margin-top:8px;border:1.5px dashed var(--line-strong);
+  background:rgba(16,25,44,.75);border-radius:9px;padding:7px 10px;
+  display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;
+  cursor:pointer;transition:border-color .14s ease,background .14s ease;
+}
+.dropzone:hover,.dropzone.dragover{border-color:var(--cyan);background:rgba(56,217,245,.09)}
+.dz-left{display:flex;align-items:center;gap:8px;min-width:0}
+.dz-tag{
+  font-family:var(--mono);font-size:10px;font-weight:800;padding:3px 6px;border-radius:6px;
+  background:var(--bg);border:1px solid var(--line-strong);color:var(--cyan);
+}
+.dz-txt{font-size:11.5px;color:var(--muted)}
+.dz-txt strong{color:var(--fg)}
+
+/* Right Column: 9:16 Safe-Zone SVG Stage */
+.stage-wrap{display:flex;flex-direction:column;align-items:center;gap:6px}
+.phone-shell{
+  position:relative;width:180px;height:320px;
+  border-radius:16px;border:2px solid var(--line-strong);
+  background:#070a12;overflow:hidden;
+  box-shadow:0 10px 26px rgba(0,0,0,.45);
+}
+.phone-shell.is-fail{border-color:var(--red);box-shadow:0 0 0 2px rgba(255,77,109,.25),0 10px 24px rgba(0,0,0,.5)}
+.phone-shell.is-pass{border-color:var(--green);box-shadow:0 0 0 2px rgba(16,232,168,.24),0 10px 24px rgba(0,0,0,.5)}
+.preview-iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:#0b1322;pointer-events:none}
+.svg-overlay{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+
+.controls-grid{
+  width:100%;display:grid;grid-template-columns:1fr 1fr;gap:5px;
+  background:var(--bg-2);border:1px solid var(--line);border-radius:8px;padding:6px 8px;
+}
+.ctrl label{display:flex;justify-content:space-between;font-size:10.5px;color:var(--muted);margin-bottom:2px}
+.ctrl label b{font-family:var(--mono);color:var(--fg)}
+.ctrl input[type=range]{width:100%;accent-color:var(--cyan);cursor:pointer;margin:0;height:14px}
+.ctrl-full{grid-column:1 / -1;display:flex;align-items:center;justify-content:space-between;gap:6px}
+.preset-select{
+  background:var(--card);border:1px solid var(--line-strong);border-radius:6px;
+  padding:2px 6px;font-size:11px;color:var(--fg);max-width:168px;
+}
+
+/* Exportable Report Panel */
+.report-panel{margin-top:12px}
+.report-toolbar{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.tab-group{display:inline-flex;gap:3px;background:var(--bg);padding:2px;border-radius:7px;border:1px solid var(--line)}
+.tab-btn{
+  padding:3px 9px;border-radius:5px;border:0;background:transparent;color:var(--muted);
+  font-size:11.5px;font-weight:700;cursor:pointer;
+}
+.tab-btn.active{background:var(--card-2);color:var(--fg);border:1px solid var(--line-strong)}
+.report-pre{
+  margin:0;padding:10px 12px;border-radius:8px;background:#060a11;border:1px solid var(--line);
+  font-family:var(--mono);font-size:12px;line-height:1.52;color:#c9f9eb;
+  max-height:260px;overflow:auto;white-space:pre-wrap;word-break:break-word;
+  transition:border-color .18s ease,box-shadow .18s ease;
+}
+.report-pre.exported-highlight{
+  border-color:var(--green);
+  box-shadow:0 0 0 1px rgba(16,232,168,.38);
+}
+.report-table{width:100%;border-collapse:collapse;font-size:11.5px;background:var(--bg-2);border-radius:8px;overflow:hidden;border:1px solid var(--line)}
+.report-table th,.report-table td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+.report-table th{background:#0b111e;color:var(--muted);font-size:11px}
+.report-table td.mono{font-family:var(--mono)}
+.hidden{display:none !important}
+
+/* Secondary Sections */
+.sec{margin-top:16px}
+.sec-head{display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:9px}
+.sec-title{margin:0;font-size:14.5px;font-weight:800;border-left:3px solid var(--green);padding-left:9px}
+.sec-sub{margin:0;font-size:12px;color:var(--muted)}
+.two-col{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+@media(max-width:860px){.two-col{grid-template-columns:1fr}}
+
+.gif-card{background:var(--card);border:1px solid var(--line);border-radius:11px;overflow:hidden}
+.gif-frame{background:#05080f;display:flex;align-items:center;justify-content:center;padding:7px}
+.gif-frame img{display:block;max-width:100%;height:auto;border-radius:7px;border:1px solid var(--line)}
+.gif-cap{padding:8px 12px;font-size:11.5px;color:var(--muted);border-top:1px solid var(--line)}
+
+.cmd-card{background:var(--card);border:1px solid var(--line);border-radius:11px;padding:11px}
+.cmd-label{font-size:11.5px;color:var(--muted);margin-bottom:5px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+pre.code{
+  margin:0 0 9px;padding:8px 10px;border-radius:7px;
+  background:#060a11;border:1px solid var(--line);
+  font-family:var(--mono);font-size:11px;color:#b8f7e6;overflow-x:auto;white-space:pre-wrap;word-break:break-all;
+}
+.field{margin-bottom:8px}
+.field label{display:block;font-size:11.5px;color:var(--muted);margin-bottom:3px}
+.field input,.field select{
+  width:100%;padding:6px 9px;border-radius:7px;border:1px solid var(--line-strong);
+  background:var(--bg);color:var(--fg);font-size:12px;
+}
+.req-result{
+  margin-top:8px;padding:8px 10px;border-radius:8px;
+  border:1px solid var(--green-bd);background:var(--green-bg);color:#d2fff1;
+  font-size:12px;display:none;
+}
+.req-result.show{display:block}
+
+.footer{
+  margin-top:20px;padding-top:12px;border-top:1px solid var(--line);
+  display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;
+  font-size:11.5px;color:var(--dim);
+}
+.toast{
+  position:fixed;right:16px;bottom:16px;z-index:80;
+  padding:8px 13px;border-radius:9px;background:#0d2633;border:1px solid var(--cyan);
+  color:#e6fbff;font-size:12px;font-weight:700;box-shadow:0 8px 22px rgba(0,0,0,.48);
+  opacity:0;transform:translateY(6px);pointer-events:none;transition:opacity .16s ease,transform .16s ease;
+}
+.toast.show{opacity:1;transform:translateY(0)}
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="topbar-in">
+    <div class="brand">
+      <span class="brand-mark">H5</span>
+      <span>h5-ship-preflight</span>
+      <span class="nav-pill" data-i18n="zeroUploadPill">0 字节上传 · 纯浏览器本地解析</span>
+    </div>
+    <div class="nav-right">
+      <a class="nav-link" href="#instant-samples" data-i18n="navSamples">坏包试跑</a>
+      <a class="nav-link" href="#workbench" data-i18n="navWorkbench">红绿清单与 9:16 预览</a>
+      <a class="nav-link" href="#report-section" data-i18n="navReport">自检报告</a>
+      <button id="btnTopExportJson" class="btn btn-cyan" type="button" data-i18n="btnTopJson">导出 JSON 报告</button>
+      <button id="btnTopExportHtml" class="btn btn-pass" type="button" data-i18n="btnTopHtml">导出 HTML 报告</button>
+      <button id="langBtn" class="lang-btn" type="button">EN</button>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+  <!-- Above-the-Fold 0.0s Hero Trial Bar -->
+  <section id="instant-samples" class="instant-bar" aria-label="首屏坏包试跑与状态切换">
+    <div class="hero-cta-row">
+      <div class="hero-left">
+        <div class="instant-title-group">
+          <span class="kicker" data-i18n="labKicker">0.0S READY · 5.9 KB 内置真包</span>
+          <h1 class="instant-title" data-i18n="labTitle">提审前先在本地查一遍，免传源码直接定位打回项</h1>
+        </div>
+        <p class="hero-sub" data-i18n="heroSub">覆盖缺少根目录 index.html、静态资源超体积预警、9:16 竖屏安全区越界 3 项高频打回错误，全绿后可复制 README 过检徽章。</p>
+      </div>
+      <div class="hero-actions">
+        <button id="btnRunTypicalFault" class="btn btn-hero-fault" type="button" data-i18n="btnRunTypicalFault">没带现成包？0.5秒试跑典型被打回H5坏包</button>
+        <div class="state-switch" role="group" aria-label="坏包拦截与修复过检状态切换">
+          <button id="btnStateFault" class="state-btn is-fault active" type="button">
+            <span class="btn-dot red"></span>
+            <span data-i18n="stateFaultLbl">坏包拦截 (EXIT 1)</span>
+          </button>
+          <button id="btnStateFixed" class="state-btn is-fixed" type="button">
+            <span class="btn-dot green"></span>
+            <span data-i18n="stateFixedLbl">修复过检 (EXIT 0)</span>
+          </button>
+        </div>
+        <button id="btnQuickFlip" class="btn btn-pri" type="button" data-i18n="btnQuickFlipToFix">一键查看修复全绿 (EXIT 0)</button>
+      </div>
+    </div>
+
+    <div class="sample-grid" id="sampleTabs" role="tablist">
+      <button class="sample-card active state-fault" type="button" role="tab" data-case="typical_rejected_bundle" aria-selected="true" id="tabSample0">
+        <div class="sample-top">
+          <span class="sample-idx">DEFAULT · 5.9 KB</span>
+          <span class="sample-badge" id="badgeSample0">3 项打回</span>
+        </div>
+        <div class="sample-name" data-i18n="s0Name">典型被打回 H5 坏包（三合一）</div>
+        <div class="sample-sub" id="subSample0">缺根目录 index.html + 4.80 MiB 超体积 + 9:16 越界</div>
+      </button>
+
+      <button class="sample-card" type="button" role="tab" data-case="missing_root_index" aria-selected="false" id="tabSample1">
+        <div class="sample-top">
+          <span class="sample-idx">SAMPLE 01</span>
+          <span class="sample-badge" id="badgeSample1">404 入口</span>
+        </div>
+        <div class="sample-name" data-i18n="s1Name">根目录缺失 index.html</div>
+        <div class="sample-sub" id="subSample1">多套外层目录 release-v1/ 导致解压 404</div>
+      </button>
+
+      <button class="sample-card" type="button" role="tab" data-case="case_mismatch_404" aria-selected="false" id="tabSample2">
+        <div class="sample-top">
+          <span class="sample-idx">SAMPLE 02</span>
+          <span class="sample-badge" id="badgeSample2">Linux 404</span>
+        </div>
+        <div class="sample-name" data-i18n="s2Name">资源路径大小写不一致</div>
+        <div class="sample-sub" id="subSample2">heroidle.png != HeroIdle.png 线上缺图</div>
+      </button>
+
+      <button class="sample-card" type="button" role="tab" data-case="sab_coop_coep" aria-selected="false" id="tabSample3">
+        <div class="sample-top">
+          <span class="sample-idx">SAMPLE 03</span>
+          <span class="sample-badge" id="badgeSample3">COOP/COEP</span>
+        </div>
+        <div class="sample-name" data-i18n="s3Name">SharedArrayBuffer 缺跨域头</div>
+        <div class="sample-sub" id="subSample3">多线程 WASM 缺跨域隔离响应头白屏</div>
+      </button>
+    </div>
+  </section>
+
+  <!-- Live Verdict Status Banner -->
+  <section id="statusBanner" class="status-banner is-fail" aria-live="polite">
+    <div class="status-left">
+      <span id="exitPill" class="exit-pill">EXIT 1 · 3 BLOCKERS</span>
+      <span id="statusTitle" class="status-title">拦截 3 项高频打回错误，按下方修复建议改完即可全绿通过</span>
+    </div>
+    <div class="status-right">
+      <span class="m-chip bad" id="chipPortals"><span data-i18n="mPortals">平台通过</span> <b id="valPortals">0 / 6</b></span>
+      <span class="m-chip bad" id="chipSafe"><span data-i18n="mSafe">9:16 安全区</span> <b id="valSafe">越界 (3)</b></span>
+      <span class="m-chip ok" id="chipTime"><span data-i18n="mTime">本地耗时</span> <b id="valTime">1.2 ms</b></span>
+      <button id="btnBannerExportJson" class="btn btn-cyan" type="button" style="padding:3px 9px;font-size:11px" data-i18n="btnBannerJson">导出 JSON</button>
+      <button id="btnBannerExportHtml" class="btn btn-pass" type="button" style="padding:3px 9px;font-size:11px" data-i18n="btnBannerHtml">导出 HTML</button>
+    </div>
+  </section>
+
+  <!-- All-Green README Markdown Badge Card (Only shown when ALL checks pass: EXIT 0) -->
+  <section id="readmeBadgeCard" class="badge-unlock-card hidden" aria-label="过检 README 徽章复制区">
+    <div class="badge-unlock-head">
+      <div class="badge-unlock-title">
+        <strong data-i18n="badgeUnlockTitle">全部检查项已全绿通过 (EXIT 0)，可将过检徽章贴回项目 README</strong>
+        <span data-i18n="badgeUnlockSub">徽章自带 https://fenghou-games.itch.io/h5-ship-preflight 公网复检链接</span>
+      </div>
+      <div class="badge-unlock-actions">
+        <button id="btnCopyReadmeBadge" class="btn btn-pri" type="button" data-i18n="btnCopyReadmeBadge">一键复制 README 过检 Markdown 徽章</button>
+        <button id="btnDownloadBadgeSvg" class="btn" type="button" data-i18n="btnDownloadBadgeSvg">下载 SVG 徽章</button>
+      </div>
+    </div>
+    <div class="badge-preview-row">
+      <svg xmlns="http://www.w3.org/2000/svg" width="246" height="26" viewBox="0 0 270 28" role="img" aria-label="H5 Ship Preflight: PASS · EXIT 0 (6/6 Portals)">
+        <defs>
+          <linearGradient id="inlineLeft" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#141e33"/><stop offset="100%" stop-color="#0b111e"/></linearGradient>
+          <linearGradient id="inlineRight" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#114a3e"/><stop offset="100%" stop-color="#0a332b"/></linearGradient>
+          <clipPath id="inlineClip"><rect width="270" height="28" rx="6"/></clipPath>
+        </defs>
+        <g clip-path="url(#inlineClip)">
+          <rect x="0" y="0" width="122" height="28" fill="url(#inlineLeft)"/>
+          <rect x="122" y="0" width="148" height="28" fill="url(#inlineRight)"/>
+          <line x1="122" y1="0" x2="122" y2="28" stroke="#1f6f5c" stroke-width="1"/>
+        </g>
+        <rect x="0.5" y="0.5" width="269" height="27" rx="5.5" fill="none" stroke="#1f6f5c" stroke-width="1"/>
+        <path d="M16 6.5L22 8.7V14.2C22 18.1 19.4 21.3 16 22.4C12.6 21.3 10 18.1 10 14.2V8.7L16 6.5Z" fill="#0d3b33" stroke="#10e8a8" stroke-width="1.3" stroke-linejoin="round"/>
+        <path d="M13.3 14.4L15.2 16.3L18.9 12.4" fill="none" stroke="#10e8a8" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+        <text x="29" y="18" fill="#edf4ff" font-family="ui-monospace,Consolas,monospace" font-size="11" font-weight="700">H5 PREFLIGHT</text>
+        <circle cx="134" cy="14" r="3.2" fill="#10e8a8"/>
+        <text x="143" y="18" fill="#d9fff3" font-family="ui-monospace,Consolas,monospace" font-size="11" font-weight="700">PASS · EXIT 0</text>
+        <rect x="239" y="6.5" width="24" height="15" rx="3.5" fill="#10e8a8" fill-opacity="0.18" stroke="#10e8a8" stroke-width="0.8"/>
+        <text x="251" y="17.2" text-anchor="middle" fill="#10e8a8" font-family="ui-monospace,Consolas,monospace" font-size="9.5" font-weight="700">6/6</text>
+      </svg>
+      <code id="readmeBadgeInput" class="badge-md-box" aria-label="README 过检 Markdown 徽章代码"></code>
+    </div>
+  </section>
+
+  <!-- Main First-Screen Two-Column Workbench -->
+  <section class="workbench" id="workbench">
+    <!-- Left Column: Red/Green Comparison Strip + Rule Checklist + 6-Portal Strip + Local Dropzone -->
+    <div class="panel">
+      <div class="panel-head">
+        <div class="panel-title">
+          <span id="leftDot" class="dot red"></span>
+          <span data-i18n="panelRulesTitle">红绿对比检测清单与修复建议（纯浏览器本地内存解析）</span>
+        </div>
+        <span id="activeFileTag" class="file-pill">typical-rejected-h5-sample.zip (5.9 KB)</span>
+      </div>
+
+      <!-- 3-Item Red/Green Comparison Summary -->
+      <div id="compareStrip" class="compare-strip" aria-label="三项高频打回项红绿对比"></div>
+
+      <div id="rulesList" class="rules-list"></div>
+
+      <div class="portal-strip" id="portalStrip" aria-label="6 大 H5 平台过检状态"></div>
+
+      <div id="dropzone" class="dropzone" role="button" tabindex="0" aria-label="拖入本地 HTML 或 ZIP 发版包离线自查">
+        <div class="dz-left">
+          <span class="dz-tag">LOCAL ZIP / HTML</span>
+          <span class="dz-txt" data-i18n="dzCompactTxt"><strong>拖入你自己的 .zip / .html 发版包</strong>（纯本地解析 ZIP 目录、体积与路径引用，0 字节上传）</span>
+        </div>
+        <input id="fileInput" type="file" accept=".html,.htm,.zip" hidden>
+        <div style="display:flex;gap:6px;flex-wrap:wrap">
+          <button id="btnDownloadSampleZip" class="btn" type="button" style="padding:4px 8px;font-size:11px" data-i18n="btnDlSampleZip">下载 5.9 KB 坏包样本</button>
+          <span class="btn" style="padding:4px 9px;font-size:11.5px" data-i18n="dzPick">选择本地包</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Right Column: Live 9:16 Safe-Zone SVG Preview -->
+    <div class="panel">
+      <div class="panel-head">
+        <div class="panel-title">
+          <span id="rightDot" class="dot red"></span>
+          <span data-i18n="panelSafeTitle">9:16 竖屏安全区预览</span>
+        </div>
+        <button id="btnExportSvg" class="btn" type="button" style="padding:3px 8px;font-size:11px" data-i18n="btnExportSvg">导出 SVG 框</button>
+      </div>
+
+      <div class="stage-wrap">
+        <div id="phoneShell" class="phone-shell is-fail">
+          <iframe id="previewFrame" class="preview-iframe" sandbox="" title="H5 9:16 竖屏安全区离线预览"></iframe>
+          <svg id="safeSvg" class="svg-overlay" viewBox="0 0 360 640" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="9:16 竖屏安全区叠加预览">
+            <defs>
+              <pattern id="dangerHatch" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+                <line x1="0" y1="0" x2="0" y2="10" stroke="#ff4d6d" stroke-width="2" stroke-opacity="0.36"/>
+              </pattern>
+            </defs>
+            <rect id="svgTopZone" x="0" y="0" width="360" height="77" fill="rgba(255,77,109,0.23)"/>
+            <rect id="svgTopHatch" x="0" y="0" width="360" height="77" fill="url(#dangerHatch)"/>
+            <line id="svgTopLine" x1="0" y1="77" x2="360" y2="77" stroke="#ff4d6d" stroke-width="1.5" stroke-dasharray="5 4"/>
+            <text id="svgTopLbl" x="10" y="21" fill="#ffd4dd" font-size="11" font-family="Consolas,monospace" font-weight="700">TOP DANGER · 12% (230px)</text>
+
+            <rect id="svgRightZone" x="295" y="77" width="65" height="422" fill="rgba(255,77,109,0.2)"/>
+            <rect id="svgRightHatch" x="295" y="77" width="65" height="422" fill="url(#dangerHatch)"/>
+            <line id="svgRightLine" x1="295" y1="77" x2="295" y2="499" stroke="#ff4d6d" stroke-width="1.5" stroke-dasharray="5 4"/>
+            <circle cx="328" cy="268" r="13" fill="rgba(8,12,20,0.68)" stroke="#ff8fa3" stroke-width="1.2"/>
+            <circle cx="328" cy="314" r="13" fill="rgba(8,12,20,0.68)" stroke="#ff8fa3" stroke-width="1.2"/>
+            <circle cx="328" cy="360" r="13" fill="rgba(8,12,20,0.68)" stroke="#ff8fa3" stroke-width="1.2"/>
+            <text x="328" y="398" text-anchor="middle" fill="#ffd4dd" font-size="9.5" font-family="Consolas,monospace" font-weight="700">18% UI</text>
+
+            <rect id="svgBotZone" x="0" y="499" width="360" height="141" fill="rgba(255,77,109,0.24)"/>
+            <rect id="svgBotHatch" x="0" y="499" width="360" height="141" fill="url(#dangerHatch)"/>
+            <line id="svgBotLine" x1="0" y1="499" x2="360" y2="499" stroke="#ff4d6d" stroke-width="1.5" stroke-dasharray="5 4"/>
+            <text id="svgBotLbl" x="10" y="624" fill="#ffd4dd" font-size="11" font-family="Consolas,monospace" font-weight="700">BOTTOM DANGER · 22% (422px)</text>
+
+            <rect id="svgSafeRect" x="14" y="83" width="275" height="410" rx="8" fill="none" stroke="#10e8a8" stroke-width="2.2" stroke-dasharray="7 5"/>
+            <text id="svgSafeTag" x="22" y="100" fill="#10e8a8" font-size="10.5" font-family="Consolas,monospace" font-weight="700">SAFE ZONE · 1080x1920</text>
+
+            <g id="svgHudTopGroup">
+              <rect id="svgHudTopBox" x="22" y="38" width="248" height="33" rx="7" fill="rgba(255,77,109,0.9)" stroke="#fff" stroke-width="1.4"/>
+              <text id="svgHudTopTxt" x="146" y="59" text-anchor="middle" fill="#1d0409" font-size="11.5" font-family="Consolas,monospace" font-weight="800">HUD TOP 6% · COLLISION</text>
+            </g>
+
+            <g id="svgHudBotGroup">
+              <rect id="svgHudBotBox" x="20" y="538" width="286" height="42" rx="8" fill="rgba(255,77,109,0.92)" stroke="#fff" stroke-width="1.5"/>
+              <text id="svgHudBotTxt" x="163" y="563" text-anchor="middle" fill="#1d0409" font-size="11.5" font-family="Consolas,monospace" font-weight="800">CTA/SUB 9% · BURIED</text>
+            </g>
+
+            <g id="svgVerdictGroup">
+              <rect id="svgVerdictBg" x="20" y="164" width="262" height="26" rx="6" fill="rgba(255,77,109,0.93)"/>
+              <text id="svgVerdictTxt" x="151" y="181" text-anchor="middle" fill="#1d0409" font-size="11" font-family="Consolas,monospace" font-weight="800">FAIL · SAFE ZONE BREACH (3)</text>
+            </g>
+          </svg>
+        </div>
+
+        <div class="controls-grid">
+          <div class="ctrl-full">
+            <span style="font-size:11px;color:var(--muted)" data-i18n="safePresetLbl">容器遮挡</span>
+            <select id="safePreset" class="preset-select">
+              <option value="shorts">Shorts / TikTok (12/22/18%)</option>
+              <option value="reels">Reels (14/24/16%)</option>
+              <option value="wx">微信 / 抖音 (11/23/18%)</option>
+            </select>
+          </div>
+          <div class="ctrl">
+            <label><span data-i18n="ctrlTop">顶部边距</span><b id="lblTop">6%</b></label>
+            <input id="rngTop" type="range" min="2" max="28" value="6">
+          </div>
+          <div class="ctrl">
+            <label><span data-i18n="ctrlBot">底部边距</span><b id="lblBot">9%</b></label>
+            <input id="rngBot" type="range" min="3" max="42" value="9">
+          </div>
+          <div class="ctrl" style="grid-column:1 / -1">
+            <label><span data-i18n="ctrlRight">右侧胶囊留白</span><b id="lblRight">10%</b></label>
+            <input id="rngRight" type="range" min="2" max="30" value="10">
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Exportable Pure-Frontend JSON / HTML / Text Report Panel -->
+  <section id="report-section" class="panel report-panel" aria-label="纯前端 JSON 与 HTML 自检报告导出">
+    <div class="panel-head">
+      <div class="panel-title">
+        <span id="reportDot" class="dot red"></span>
+        <span data-i18n="reportPanelTitle">纯前端自检报告（一键导出 JSON / HTML / TXT）</span>
+      </div>
+      <div class="report-toolbar">
+        <div class="tab-group" role="tablist">
+          <button id="tabReportTable" class="tab-btn active" type="button" data-i18n="tabTable">规则明细表</button>
+          <button id="tabReportJson" class="tab-btn" type="button" data-i18n="tabJson">JSON 报告</button>
+          <button id="tabReportTxt" class="tab-btn" type="button" data-i18n="tabTxt">纯文本 (.txt)</button>
+        </div>
+        <button id="btnExportJson" class="btn btn-cyan" type="button" data-i18n="btnExportJson">导出 JSON 自检报告</button>
+        <button id="btnExportHtml" class="btn btn-pri" type="button" data-i18n="btnExportHtml">导出 HTML 自检报告</button>
+        <button id="btnExportTxt" class="btn" type="button" data-i18n="btnExportTxt">导出 .txt</button>
+        <button id="btnCopyTxt" class="btn" type="button" data-i18n="btnCopyTxt">复制文本</button>
+      </div>
+    </div>
+
+    <div id="reportTableView">
+      <table class="report-table">
+        <thead>
+          <tr>
+            <th data-i18n="rtRule">规则代码</th>
+            <th data-i18n="rtStatus">状态</th>
+            <th data-i18n="rtMeasured">实测结果</th>
+            <th data-i18n="rtThreshold">准入标准</th>
+            <th data-i18n="rtAction">修复建议</th>
+          </tr>
+        </thead>
+        <tbody id="reportTableBody"></tbody>
+      </table>
+    </div>
+
+    <pre id="reportJsonView" class="report-pre hidden"></pre>
+    <pre id="reportTxtView" class="report-pre hidden"></pre>
+  </section>
+
+  <!-- 8s Comparison GIF + Zero-Install CLI + Card-Free Rule Request -->
+  <section class="sec" id="cli-and-feedback">
+    <div class="sec-head">
+      <h2 class="sec-title" data-i18n="secCliTitle">红转绿实测对比图、开源命令行与免费规则反馈</h2>
+      <p class="sec-sub" data-i18n="secCliSub">网页端与 MIT 开源 Python CLI 共用同一套离线规则，免费开放，无收款按钮</p>
+    </div>
+    <div class="two-col">
+      <div class="gif-card">
+        <div class="gif-frame">
+          <img src="./h5-ship-preflight-hero-compare.gif" alt="h5-ship-preflight 8 秒对比动图：左侧红字拦截错包，右侧全绿过检与 9:16 安全区对齐">
+        </div>
+        <div class="gif-cap" data-i18n="gifCap">
+          左侧为提审前常见坏包拦截（包体超限、贴图越界与 9:16 遮挡），右侧为压缩优化并调正安全区后的 6 平台全绿过检状态。
+        </div>
+      </div>
+
+      <div class="cmd-card">
+        <div class="cmd-label">
+          <strong data-i18n="cmdUvxLbl">本地终端 / CI 零安装运行（33 KB 纯 Python MIT 开源包）</strong>
+          <button class="btn" style="padding:3px 8px;font-size:11px" type="button" data-copy="cmdUvx" data-i18n="btnCopy">复制</button>
+        </div>
+        <pre id="cmdUvx" class="code">uvx --from https://github.com/yinxingchen/h5-ship-preflight/releases/download/v0.1.0/h5_ship_preflight-0.1.0-py3-none-any.whl h5-ship-preflight check-build dist/game-web.zip --platform all --strict</pre>
+
+        <form id="ruleReqForm">
+          <div class="field">
+            <label for="inPortal" data-i18n="fPortal">你常提审的 H5 平台（免登录提规则需求）</label>
+            <select id="inPortal">
+              <option value="itch.io / Poki / CrazyGames">itch.io / Poki / CrazyGames</option>
+              <option value="WeChat MiniGame / Douyin H5">微信小游戏 / 抖音 H5</option>
+              <option value="YouTube Playables / Playgama">YouTube Playables / Playgama</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="inSymptom" data-i18n="fSymptom">希望新增离线拦截的打回报错（保存在本机或跳转 GitHub Issue）</label>
+            <input id="inSymptom" type="text" value="Godot 4 Web AudioWorklet crossOriginIsolated warning" aria-label="退件报错现象描述">
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button type="submit" class="btn btn-pass" data-i18n="btnSaveReq">生成规则需求单草稿</button>
+            <a id="ghRuleLink" class="btn" target="_blank" rel="noopener noreferrer" href="https://github.com/yinxingchen/h5-ship-preflight/issues" data-i18n="btnGhIssue">提交免费 GitHub Issue</a>
+          </div>
+        </form>
+        <div id="reqResult" class="req-result" role="status"></div>
+      </div>
+    </div>
+  </section>
+
+  <footer class="footer">
+    <span data-i18n="footerLeft">h5-ship-preflight · 纯静态离线浏览器工具 · 0 外部依赖 · 0 字节上传 · 0 收款链接</span>
+    <span>
+      <a href="https://fenghou-games.itch.io/h5-ship-preflight" target="_blank" rel="noopener noreferrer">itch.io</a> ·
+      <a href="https://github.com/yinxingchen/h5-ship-preflight" target="_blank" rel="noopener noreferrer">GitHub (MIT)</a> ·
+      <a href="https://github.com/yinxingchen/h5-ship-preflight/issues" target="_blank" rel="noopener noreferrer">Issues</a>
+    </span>
+  </footer>
+</main>
+
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+<script>
+(function(){
+  'use strict';
+
+  const PUBLIC_TOOL_URL = 'https://fenghou-games.itch.io/h5-ship-preflight';
+  const README_BADGE_MD = '[![H5 Ship Preflight: PASS · EXIT 0](https://img.shields.io/badge/H5_Ship_Preflight-PASS_%C2%B7_EXIT_0-10e8a8?labelColor=0d1422)](https://fenghou-games.itch.io/h5-ship-preflight)';
+  const BUILTIN_FAULT_ZIP_B64 = 'UEsDBBQAAAAIAJZGIl64NJ8f+gEAAA4DAAAPAAAAZGlzdC9pbmRleC5odG1sXZJRa9swFIX/iuYyaJmVWFmSprId6LrAGCuMrmzPsnRt31a2jKSk9kr/++Q6pWEvEjocSd+992QflJF+6IDUvtHb7LiCUNusAS+IrIV14PNo70u6iY5qKxrIowPCU2esj4g0rYc2uJ5Q+TpXcEAJ9PUQY4sehaZOCg05C0949Bq290OHQSJ38ADSgyLfVuSXaDoN2XxyZM4PYSuMGp4bYStseZLWgFXtOUuSQ50WQj5W1uxbxTW2ICytrFAYUM7ZJlFQxWcLwZJFEp8xlkhWXKTSaGP5WVnCEmRaBnBaigb1wN3gPDR0j7ETraMOLJapQtdpMfBSQ58KjVVLMbgcl+ETsOnD3nksB3rswFF+mUlh1XMnlMK24mzZ9YStuz4tjFVg6Qi5d/xE4otgcUajIoFtqdbqtDhbFeJ8sVrFl5cxS67iGVtdpB56T1+R3mAa0U9N55vlx4mBFM9vJRTayMepYod/gbPPs1XXH22uE+1/zqnl1JuOB/7Ti8l48b2TxUauX7L5NK1sPqVnnBpRwgta79X4SB6to3ehMN6bJo+uTjQ7TjaPWBIyovBApBbO5dHIF5Rie7f7vru53319Tcr17c8fu2xehJQE9G1A93NsFfSzMcPkE1nONgm5xS/kz/XvcLwK3SY3GrsAOl7I5uGLsI6cI/QY/H9QSwMEFAAAAAgAlkYiXtVHZ/4zAAAAMQAAAA8AAABkaXN0L2pzL21haW4uanNLzs8rzs9J1cvJT9dQKqksyExOzFEoSs1KTS5JTVHIMFVIKs3MSVEoTswtyElV0rTmAgBQSwMEFAAAAAgAlkYiXtACk4FdEwAA+MxMABkAAABkaXN0L2Fzc2V0cy9zdGFnZV9iZ20ud2F27MqxDUUAAEXRxwRGsIrEl0hUCrSSH53OEIYximGMwCDn3PaOfdc995C5mX7bftRVkuKrvZJzKVKmyn891vt7AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACAtz04JAAAAAAQ9P+1L0wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACHAFBLAwQUAAAACACWRiJe5luw2hsAAAAdAAAAGAAAAGRpc3QvYXNzZXRzL3VpX2F0bGFzLnBuZ+sM8HPn5ZLiYmBg4PX0cAliYGBhAGEONiAFAFBLAQIUABQAAAAIAJZGIl64NJ8f+gEAAA4DAAAPAAAAAAAAAAAAAACAAQAAAABkaXN0L2luZGV4Lmh0bWxQSwECFAAUAAAACACWRiJe1Udn/jMAAAAxAAAADwAAAAAAAAAAAAAAgAEnAgAAZGlzdC9qcy9tYWluLmpzUEsBAhQAFAAAAAgAlkYiXtACk4FdEwAA+MxMABkAAAAAAAAAAAAAAIABhwIAAGRpc3QvYXNzZXRzL3N0YWdlX2JnbS53YXZQSwECFAAUAAAACACWRiJe5luw2hsAAAAdAAAAGAAAAAAAAAAAAAAAgAEbFgAAZGlzdC9hc3NldHMvdWlfYXRsYXMucG5nUEsFBgAAAAAEAAQABwEAAGwWAAAAAA==';
+  const BUILTIN_FIXED_ZIP_B64 = 'UEsDBBQAAAAIAJZGIl7hz4yq/QEAABQDAAAKAAAAaW5kZXguaHRtbF1Sy27bMBD8FVZGgQQwbVGJXYWSjDZIiwRogaJBDz2uxJXEhhIFknKkGvmu3vtlpSwHNXrhY7C7M7s76RuhCzd2SGrXqF16OhHELm3QASlqMBZdFvSupHFwQltoMAv2Ep87bVxACt06bH3UsxSuzgTuZYH0+FnKVjoJitoCFGbMl3DSKdx9kgMKcr8hj9B0CtP1DKfWjf7KtRgPDZhKtjxMapRV7TgLw32d5FA8VUb3reBKtgiGVgaE9PwXLA4FVstFmEebKPd3zDYRu0wKrbThC7EtyzJKSq+WltBINXI7WocN7eXSQmupRSPLREjbKRh5qXBIQMmqpdJHWV54EjTJz946WY701PYJflkVYMShAyFkW3F23Q2EbbshybURaOgksrf8DOKRD7FaSUEWLMQY4vPmTJXDBdsuo6toybbxcsU2l4nDwdGjpFcxDQzzpHl8/XbWQPLDawu50sXT3LGVv5Czq9XG858GMpOekmwH7X958wKo0x333ZyXCc/L3GAJGL6k63l36Xo20LRDIsABrXsxFckCtg3+Ibl2TjdZEL07A820aY9F3ihC7kmhwNosmBR6JN893j98pd8+frj7MXnn9vvD57t0nXvbePU72QocVpOJyXtitHbkz28Srq625Iu8nd43fvzecKW32zEhXXsOf05SJ92T/f8CUEsDBBQAAAAIAJZGIl4pIXGYLQAAACsAAAAKAAAAanMvbWFpbi5qc0vOzyvOz0nVy8lP11Aqzsgs0C1KTUypVMgwVUgqzcxJUShOzC3ISVXStOYCAFBLAwQUAAAACACWRiJebEp50oQBAAAAwAUAFAAAAGFzc2V0cy9zdGFnZV9iZ20ub2dn7cExAQAACAMgG3oYYv0brIYHsMkNAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAMBDBVBLAwQUAAAACACWRiJe5luw2hsAAAAdAAAAEwAAAGFzc2V0cy91aV9hdGxhcy5wbmfrDPBz5+WS4mJgYOD19HAJYmBgYQBhDjYgBQBQSwECFAAUAAAACACWRiJe4c+Mqv0BAAAUAwAACgAAAAAAAAAAAAAAgAEAAAAAaW5kZXguaHRtbFBLAQIUABQAAAAIAJZGIl4pIXGYLQAAACsAAAAKAAAAAAAAAAAAAACAASUCAABqcy9tYWluLmpzUEsBAhQAFAAAAAgAlkYiXmxKedKEAQAAAMAFABQAAAAAAAAAAAAAAIABegIAAGFzc2V0cy9zdGFnZV9iZ20ub2dnUEsBAhQAFAAAAAgAlkYiXuZbsNobAAAAHQAAABMAAAAAAAAAAAAAAIABMAQAAGFzc2V0cy91aV9hdGxhcy5wbmdQSwUGAAAAAAQABADzAAAAfAQAAAAA';
+  const BUILTIN_FAULT_ZIP_BYTES = 6025;
+
+  const PORTALS = [
+    { id:'wechat', name:'微信小游戏', en:'WeChat Mini', maxMiB:4, maxTex:2048 },
+    { id:'yt', name:'YT Playables', en:'YT Playables', maxMiB:30, maxTex:2048 },
+    { id:'poki', name:'Poki', en:'Poki', maxMiB:100, maxTex:4096 },
+    { id:'playgama', name:'Playgama', en:'Playgama', maxMiB:100, maxTex:4096 },
+    { id:'crazy', name:'CrazyGames', en:'CrazyGames', maxMiB:250, maxTex:4096 },
+    { id:'itch', name:'itch.io H5', en:'itch.io H5', maxMiB:500, maxTex:4096 }
+  ];
+
+  const SAFE_PRESETS = {
+    shorts: { top:12, bot:22, right:18, label:'Shorts / TikTok' },
+    reels:  { top:14, bot:24, right:16, label:'Instagram Reels' },
+    wx:     { top:11, bot:23, right:18, label:'微信 / 抖音' }
+  };
+
+  const I18N = {
+    zh: {
+      zeroUploadPill:'0 字节上传 · 纯浏览器本地解析',
+      navSamples:'坏包试跑',
+      navWorkbench:'红绿清单与 9:16 预览',
+      navReport:'自检报告',
+      btnTopJson:'导出 JSON 报告',
+      btnTopHtml:'导出 HTML 报告',
+      labKicker:'0.0S READY · 5.9 KB 内置真包',
+      labTitle:'提审前先在本地查一遍，免传源码直接定位打回项',
+      heroSub:'覆盖缺少根目录 index.html、静态资源超体积预警、9:16 竖屏安全区越界 3 项高频打回错误，全绿后可复制 README 过检徽章。',
+      btnRunTypicalFault:'没带现成包？0.5秒试跑典型被打回H5坏包',
+      stateFaultLbl:'坏包拦截 (EXIT 1)',
+      stateFixedLbl:'修复过检 (EXIT 0)',
+      btnQuickFlipToFix:'一键查看修复全绿 (EXIT 0)',
+      btnQuickFlipToFault:'切回坏包拦截 (EXIT 1)',
+      s0Name:'典型被打回 H5 坏包（三合一）',
+      s1Name:'根目录缺失 index.html',
+      s2Name:'资源路径大小写不一致',
+      s3Name:'SharedArrayBuffer 缺跨域头',
+      mPortals:'平台通过',
+      mSafe:'9:16 安全区',
+      mTime:'本地耗时',
+      btnBannerJson:'导出 JSON',
+      btnBannerHtml:'导出 HTML',
+      badgeUnlockTitle:'全部检查项已全绿通过 (EXIT 0)，可将过检徽章贴回项目 README',
+      badgeUnlockSub:'徽章自带 https://fenghou-games.itch.io/h5-ship-preflight 公网复检链接',
+      btnCopyReadmeBadge:'一键复制 README 过检 Markdown 徽章',
+      btnDownloadBadgeSvg:'下载 SVG 徽章',
+      panelRulesTitle:'红绿对比检测清单与修复建议（纯浏览器本地内存解析）',
+      dzCompactTxt:'<strong>拖入你自己的 .zip / .html 发版包</strong>（纯本地解析 ZIP 目录、体积与路径引用，0 字节上传）',
+      btnDlSampleZip:'下载 5.9 KB 坏包样本',
+      dzPick:'选择本地包',
+      panelSafeTitle:'9:16 竖屏安全区预览',
+      btnExportSvg:'导出 SVG 框',
+      safePresetLbl:'容器遮挡',
+      ctrlTop:'顶部边距',
+      ctrlBot:'底部边距',
+      ctrlRight:'右侧胶囊留白',
+      reportPanelTitle:'纯前端自检报告（一键导出 JSON / HTML / TXT）',
+      tabTable:'规则明细表',
+      tabJson:'JSON 报告',
+      tabTxt:'纯文本 (.txt)',
+      btnExportJson:'导出 JSON 自检报告',
+      btnExportHtml:'导出 HTML 自检报告',
+      btnExportTxt:'导出 .txt',
+      btnCopyTxt:'复制文本',
+      rtRule:'规则代码',
+      rtStatus:'状态',
+      rtMeasured:'实测结果',
+      rtThreshold:'准入标准',
+      rtAction:'修复建议',
+      secCliTitle:'红转绿实测对比图、开源命令行与免费规则反馈',
+      secCliSub:'网页端与 MIT 开源 Python CLI 共用同一套离线规则，免费开放，无收款按钮',
+      gifCap:'左侧为提审前常见坏包拦截（包体超限、贴图越界与 9:16 遮挡），右侧为压缩优化并调正安全区后的 6 平台全绿过检状态。',
+      cmdUvxLbl:'本地终端 / CI 零安装运行（33 KB 纯 Python MIT 开源包）',
+      btnCopy:'复制',
+      fPortal:'你常提审的 H5 平台（免登录提规则需求）',
+      fSymptom:'希望新增离线拦截的打回报错（保存在本机或跳转 GitHub Issue）',
+      btnSaveReq:'生成规则需求单草稿',
+      btnGhIssue:'提交免费 GitHub Issue',
+      footerLeft:'h5-ship-preflight · 纯静态离线浏览器工具 · 0 外部依赖 · 0 字节上传 · 0 收款链接'
+    },
+    en: {
+      zeroUploadPill:'0 Bytes Uploaded · Local Browser Scan',
+      navSamples:'Sample Run',
+      navWorkbench:'Diff Checklist & 9:16',
+      navReport:'Reports',
+      btnTopJson:'Export JSON',
+      btnTopHtml:'Export HTML',
+      labKicker:'0.0S READY · 5.9 KB REAL SAMPLE',
+      labTitle:'Audit Your H5 Build Locally Before Upload, With Zero Source Upload',
+      heroSub:'Catches missing root index.html, oversized static assets, and 9:16 safe-zone clipping in under 0.5s. Pass all checks to unlock the README badge.',
+      btnRunTypicalFault:'No build handy? Run typical rejected H5 sample (0.5s)',
+      stateFaultLbl:'Rejected Build (EXIT 1)',
+      stateFixedLbl:'Fixed Build (EXIT 0)',
+      btnQuickFlipToFix:'Flip to Fixed Build (EXIT 0)',
+      btnQuickFlipToFault:'Back to Rejected Build (EXIT 1)',
+      s0Name:'Typical Rejected H5 Bundle (3-in-1)',
+      s1Name:'Missing Root index.html',
+      s2Name:'Case-Mismatch Asset Path 404',
+      s3Name:'SharedArrayBuffer Missing COOP/COEP',
+      mPortals:'Portals',
+      mSafe:'9:16 Safe-Zone',
+      mTime:'Scan Time',
+      btnBannerJson:'Export JSON',
+      btnBannerHtml:'Export HTML',
+      badgeUnlockTitle:'All Preflight Checks Passed (EXIT 0) · Ready for Your README',
+      badgeUnlockSub:'Badge links back to https://fenghou-games.itch.io/h5-ship-preflight for instant verification',
+      btnCopyReadmeBadge:'Copy README Pass Markdown Badge',
+      btnDownloadBadgeSvg:'Download SVG Badge',
+      panelRulesTitle:'Red/Green Preflight Checklist & Fix Advice (In-Memory Parse)',
+      dzCompactTxt:'<strong>Drop your own .zip / .html build</strong> (100% local ZIP directory, asset size & path scan, 0B uploaded)',
+      btnDlSampleZip:'Download 5.9 KB Sample ZIP',
+      dzPick:'Browse File',
+      panelSafeTitle:'9:16 Portrait Safe-Zone Preview',
+      btnExportSvg:'Export SVG',
+      safePresetLbl:'Host Overlay',
+      ctrlTop:'Top Inset',
+      ctrlBot:'Bottom Inset',
+      ctrlRight:'Right Capsule Inset',
+      reportPanelTitle:'Pure-Frontend Preflight Report (1-Click JSON / HTML / TXT)',
+      tabTable:'Rules Table',
+      tabJson:'JSON Report',
+      tabTxt:'Plain Text (.txt)',
+      btnExportJson:'Export JSON Report',
+      btnExportHtml:'Export HTML Report',
+      btnExportTxt:'Export .txt',
+      btnCopyTxt:'Copy Text',
+      rtRule:'Rule Code',
+      rtStatus:'Verdict',
+      rtMeasured:'Measured',
+      rtThreshold:'Gate Requirement',
+      rtAction:'Fix Suggestion',
+      secCliTitle:'Red-to-Green Comparison, MIT CLI & Card-Free Rule Requests',
+      secCliSub:'Browser scanner and 33 KB MIT Python CLI share identical offline rules ($0 free, 0 payment links)',
+      gifCap:'Left shows blocked H5 release issues (oversized bundle, large textures, 9:16 clipping); right shows all 6 portals cleared (EXIT 0).',
+      cmdUvxLbl:'Run Zero-Install in Terminal or CI (33 KB Pure-Python MIT Package)',
+      btnCopy:'Copy',
+      fPortal:'Target H5 Portals (No Login Required)',
+      fSymptom:'Portal Rejection Error to Add Next (Saved locally or via GitHub Issue)',
+      btnSaveReq:'Draft Rule Request',
+      btnGhIssue:'Open Free GitHub Issue',
+      footerLeft:'h5-ship-preflight · Pure Static Offline Browser Tool · 0 External Deps · 0B Uploaded · 0 Payment Links'
+    }
+  };
+
+  let lang = 'zh';
+  let activeCaseId = 'typical_rejected_bundle';
+  let activeMode = 'fault';
+  let activeReportTab = 'table';
+  let currentReport = null;
+  let safeState = { preset:'shorts', top:6, bot:9, right:10 };
+  let lastPreviewHtml = '';
+
+  const $ = id => document.getElementById(id);
+  const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
+
+  function base64ToUint8Array(b64){
+    const bin = atob(b64);
+    const out = new Uint8Array(bin.length);
+    for(let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+    return out;
+  }
+
+  /* ---------- Pure-JS In-Memory PK ZIP Builder & Parser ---------- */
+  function crc32(bytes){
+    let crc = 0xFFFFFFFF;
+    for(let i = 0; i < bytes.length; i++){
+      crc ^= bytes[i];
+      for(let j = 0; j < 8; j++) crc = (crc >>> 1) ^ (0xEDB88320 & (-(crc & 1)));
+    }
+    return (crc ^ 0xFFFFFFFF) >>> 0;
+  }
+
+  function makePngHeaderBytes(w, h){
+    const buf = new Uint8Array(24);
+    buf.set([137,80,78,71,13,10,26,10, 0,0,0,13, 73,72,68,82], 0);
+    const dv = new DataView(buf.buffer);
+    dv.setUint32(16, w, false);
+    dv.setUint32(20, h, false);
+    return buf;
+  }
+
+  function buildStoredZip(files){
+    const enc = new TextEncoder();
+    const localParts = [];
+    const centralParts = [];
+    let offset = 0;
+
+    for(const f of files){
+      const nameBytes = enc.encode(f.name);
+      const data = f.data instanceof Uint8Array ? f.data : enc.encode(String(f.data));
+      const crc = crc32(data);
+      const compSize = data.length;
+      const uncompSize = typeof f.reportedUncompressed === 'number' ? f.reportedUncompressed : data.length;
+
+      const lh = new Uint8Array(30 + nameBytes.length);
+      const ldv = new DataView(lh.buffer);
+      ldv.setUint32(0, 0x04034b50, true);
+      ldv.setUint16(4, 20, true);
+      ldv.setUint32(14, crc, true);
+      ldv.setUint32(18, compSize, true);
+      ldv.setUint32(22, uncompSize, true);
+      ldv.setUint16(26, nameBytes.length, true);
+      lh.set(nameBytes, 30);
+      localParts.push(lh, data);
+
+      const ch = new Uint8Array(46 + nameBytes.length);
+      const cdv = new DataView(ch.buffer);
+      cdv.setUint32(0, 0x02014b50, true);
+      cdv.setUint16(4, 20, true);
+      cdv.setUint16(6, 20, true);
+      cdv.setUint32(16, crc, true);
+      cdv.setUint32(20, compSize, true);
+      cdv.setUint32(24, uncompSize, true);
+      cdv.setUint16(28, nameBytes.length, true);
+      cdv.setUint32(42, offset, true);
+      ch.set(nameBytes, 46);
+      centralParts.push(ch);
+
+      offset += lh.length + data.length;
+    }
+
+    const centralSize = centralParts.reduce((s, a) => s + a.length, 0);
+    const eocd = new Uint8Array(22);
+    const edv = new DataView(eocd.buffer);
+    edv.setUint32(0, 0x06054b50, true);
+    edv.setUint16(8, files.length, true);
+    edv.setUint16(10, files.length, true);
+    edv.setUint32(12, centralSize, true);
+    edv.setUint32(16, offset, true);
+
+    const out = new Uint8Array(offset + centralSize + 22);
+    let p = 0;
+    for(const part of localParts){ out.set(part, p); p += part.length; }
+    for(const part of centralParts){ out.set(part, p); p += part.length; }
+    out.set(eocd, p);
+    return out;
+  }
+
+  async function decompressRaw(bytes){
+    if(typeof DecompressionStream === 'undefined') return null;
+    try{
+      const ds = new DecompressionStream('deflate-raw');
+      const writer = ds.writable.getWriter();
+      writer.write(bytes);
+      writer.close();
+      const resp = new Response(ds.readable);
+      return new Uint8Array(await resp.arrayBuffer());
+    }catch(_e){
+      return null;
+    }
+  }
+
+  function readImageDimensions(name, bytes){
+    const lower = name.toLowerCase();
+    if(bytes.length >= 24 && lower.endsWith('.png') && bytes[0]===137 && bytes[1]===80 && bytes[2]===78 && bytes[3]===71){
+      const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+      return { w: dv.getUint32(16, false), h: dv.getUint32(20, false) };
+    }
+    if(bytes.length >= 10 && (lower.endsWith('.jpg') || lower.endsWith('.jpeg')) && bytes[0]===0xFF && bytes[1]===0xD8){
+      let i = 2;
+      while(i + 9 < bytes.length){
+        if(bytes[i] !== 0xFF){ i++; continue; }
+        const marker = bytes[i+1];
+        const len = (bytes[i+2] << 8) | bytes[i+3];
+        if(marker >= 0xC0 && marker <= 0xCF && marker !== 0xC4 && marker !== 0xC8 && marker !== 0xCC){
+          return { w: (bytes[i+7] << 8) | bytes[i+8], h: (bytes[i+5] << 8) | bytes[i+6] };
+        }
+        if(len < 2) break;
+        i += 2 + len;
+      }
+    }
+    return null;
+  }
+
+  async function parseZipBuffer(uint8){
+    const dv = new DataView(uint8.buffer, uint8.byteOffset, uint8.byteLength);
+    let eocdPos = -1;
+    const minPos = Math.max(0, uint8.length - 65557);
+    for(let i = uint8.length - 22; i >= minPos; i--){
+      if(dv.getUint32(i, true) === 0x06054b50){ eocdPos = i; break; }
+    }
+    if(eocdPos < 0) throw new Error('Invalid ZIP: EOCD signature not found');
+
+    const totalEntries = dv.getUint16(eocdPos + 10, true);
+    const cdSize = dv.getUint32(eocdPos + 12, true);
+    const cdOffset = dv.getUint32(eocdPos + 16, true);
+    const dec = new TextDecoder('utf-8', { fatal:false });
+
+    const entries = [];
+    let pos = cdOffset;
+    const cdEnd = Math.min(uint8.length, cdOffset + cdSize);
+
+    for(let idx = 0; idx < totalEntries && pos + 46 <= cdEnd; idx++){
+      if(dv.getUint32(pos, true) !== 0x02014b50) break;
+      const method = dv.getUint16(pos + 10, true);
+      const compSize = dv.getUint32(pos + 20, true);
+      const uncompSize = dv.getUint32(pos + 24, true);
+      const nameLen = dv.getUint16(pos + 28, true);
+      const extraLen = dv.getUint16(pos + 30, true);
+      const commentLen = dv.getUint16(pos + 32, true);
+      const localHeaderOffset = dv.getUint32(pos + 42, true);
+
+      const name = dec.decode(uint8.subarray(pos + 46, pos + 46 + nameLen));
+      pos += 46 + nameLen + extraLen + commentLen;
+
+      let payload = null;
+      const isText = /\.(html?|js|mjs|css|json)$/i.test(name);
+      const isImg = /\.(png|jpe?g|webp)$/i.test(name);
+
+      if((isText || isImg) && localHeaderOffset + 30 <= uint8.length && dv.getUint32(localHeaderOffset, true) === 0x04034b50){
+        const lhNameLen = dv.getUint16(localHeaderOffset + 26, true);
+        const lhExtraLen = dv.getUint16(localHeaderOffset + 28, true);
+        const dataStart = localHeaderOffset + 30 + lhNameLen + lhExtraLen;
+        const slice = uint8.subarray(dataStart, Math.min(uint8.length, dataStart + compSize));
+        if(method === 0) payload = slice;
+        else if(method === 8 && compSize <= 8 * 1024 * 1024) payload = await decompressRaw(slice);
+      }
+      entries.push({ name, method, compSize, uncompSize, payload });
+    }
+    return entries;
+  }
+
+  /* ---------- Static Code & Asset Reference Analyzers ---------- */
+  function normalizeRelPath(baseFile, refRaw){
+    const cleanRef = refRaw.split(/[?#]/)[0].trim();
+    if(!cleanRef || /^(https?:|data:|blob:|mailto:|javascript:|\/\/|#)/i.test(cleanRef)) return null;
+    const baseParts = baseFile.replace(/\\/g, '/').split('/');
+    baseParts.pop();
+    const segs = (cleanRef.startsWith('/') ? [] : baseParts).concat(cleanRef.replace(/\\/g, '/').split('/'));
+    const out = [];
+    for(const seg of segs){
+      if(!seg || seg === '.') continue;
+      if(seg === '..') out.pop();
+      else out.push(seg);
+    }
+    return out.join('/');
+  }
+
+  function extractLocalAssetRefs(text, sourceFile){
+    const refs = [];
+    const patterns = [
+      /\b(?:src|href)\s*=\s*["']([^"'\s>]+)["']/gi,
+      /url\(\s*["']?([^"')\s]+)["']?\s*\)/gi,
+      /["']((?:\.\/|\.\.\/)?(?:assets|audio|sfx|music|img|images|textures|sprites|js|scripts|wasm|data)\/[A-Za-z0-9_./-]+\.[A-Za-z0-9]{2,5})["']/g
+    ];
+    for(const re of patterns){
+      let m;
+      while((m = re.exec(text)) !== null){
+        const resolved = normalizeRelPath(sourceFile, m[1]);
+        if(resolved && /\.[A-Za-z0-9]{2,5}$/.test(resolved)){
+          refs.push({ sourceFile, rawRef:m[1], resolved });
+        }
+      }
+    }
+    return refs;
+  }
+
+  function detectSabIsolationIssues(textFiles){
+    const sabHits = [];
+    let hasCoiGuard = false;
+    let hasCoiServiceWorker = false;
+    for(const f of textFiles){
+      if(/coi-serviceworker/i.test(f.name) || /coi-serviceworker/i.test(f.text)) hasCoiServiceWorker = true;
+      if(/crossOriginIsolated\b/.test(f.text)) hasCoiGuard = true;
+      if(/\bnew\s+SharedArrayBuffer\s*\(/.test(f.text) || /SharedArrayBuffer\.prototype/.test(f.text)){
+        sabHits.push(`${f.name}: new SharedArrayBuffer(...)`);
+      }
+      if(/WebAssembly\.Memory\s*\(\s*\{[^}]*shared\s*:\s*true/s.test(f.text)){
+        sabHits.push(`${f.name}: WebAssembly.Memory({ shared: true })`);
+      }
+    }
+    return { sabHits, hasCoiGuard, hasCoiServiceWorker };
+  }
+
+  function scanExternalLinks(text, sourceFile){
+    const hits = [];
+    const seen = new Set();
+    const patterns = [
+      /<(?:script|iframe|embed|source|img)\b[^>]*?\bsrc\s*=\s*["'](https?:\/\/[^"'\s>]+)["']/gi,
+      /<link\b[^>]*?\bhref\s*=\s*["'](https?:\/\/[^"'\s>]+)["']/gi
+    ];
+    for(const re of patterns){
+      let m;
+      while((m = re.exec(text)) !== null){
+        const url = m[1];
+        if(/^https?:\/\/(www\.)?w3\.org\//i.test(url)) continue;
+        const key = sourceFile + '|' + url;
+        if(!seen.has(key)){
+          seen.add(key);
+          hits.push({ file:sourceFile, url });
+        }
+      }
+    }
+    return hits;
+  }
+
+  function extractSafeZoneHintsFromHtml(html){
+    let top = 16, bot = 27, right = 22;
+    const bodyTag = html.match(/<body\b[^>]*>/i);
+    const scope = bodyTag ? bodyTag[0] : '';
+    const mTop = scope.match(/data-hud-top\s*=\s*["'](\d+)["']/i);
+    const mBot = scope.match(/data-hud-bottom\s*=\s*["'](\d+)["']/i);
+    const mRight = scope.match(/data-hud-right\s*=\s*["'](\d+)["']/i);
+    if(mTop) top = clamp(parseInt(mTop[1],10), 2, 28);
+    if(mBot) bot = clamp(parseInt(mBot[1],10), 3, 42);
+    if(mRight) right = clamp(parseInt(mRight[1],10), 2, 30);
+    return { top, bot, right };
+  }
+
+  /* ---------- Core Preflight Audit Engine ---------- */
+  async function auditInput({ mode, fileName, buffer, htmlText, safeHint, caseId, caseState }){
+    const t0 = performance.now();
+    const rules = [];
+    const archiveRawBytes = buffer ? buffer.length : new TextEncoder().encode(htmlText || '').length;
+    let effectiveBytes = archiveRawBytes;
+    let maxTex = { w:0, h:0, file:'' };
+    let largestAsset = { name: fileName, bytes: effectiveBytes };
+    let oversizedAssets = [];
+    let externalHits = [];
+    let previewHtml = '';
+    let hasRootIndex = true;
+    let nestedIndex = '';
+    let caseMismatches = [];
+    let sabAudit = { sabHits:[], hasCoiGuard:false, hasCoiServiceWorker:false };
+    let backslashes = [];
+    let zipEntryCount = 0;
+
+    const dec = new TextDecoder('utf-8', { fatal:false });
+
+    if(mode === 'zip'){
+      const entries = await parseZipBuffer(buffer);
+      zipEntryCount = entries.length;
+      const sumUncomp = entries.reduce((s, e) => s + (e.uncompSize || 0), 0);
+      effectiveBytes = Math.max(buffer.length, sumUncomp);
+      largestAsset = { name: '(none)', bytes: 0 };
+
+      const exactSet = new Set();
+      const lowerMap = new Map();
+      const textFiles = [];
+
+      for(const e of entries){
+        const normName = e.name.replace(/^\.\//, '').replace(/\\/g, '/');
+        if(!normName.endsWith('/')){
+          exactSet.add(normName);
+          lowerMap.set(normName.toLowerCase(), normName);
+          if((e.uncompSize || 0) > largestAsset.bytes){
+            largestAsset = { name: normName, bytes: e.uncompSize || 0 };
+          }
+          if((e.uncompSize || 0) > 2 * 1024 * 1024){
+            oversizedAssets.push({ name: normName, bytes: e.uncompSize || 0 });
+          }
+        }
+        if(e.name.includes('\\')) backslashes.push(e.name);
+        if(e.payload){
+          if(/\.(png|jpe?g|webp)$/i.test(e.name)){
+            const dims = readImageDimensions(e.name, e.payload);
+            if(dims && Math.max(dims.w, dims.h) > Math.max(maxTex.w, maxTex.h)){
+              maxTex = { w:dims.w, h:dims.h, file:normName };
+            }
+          }
+          if(/\.(html?|js|mjs|css)$/i.test(e.name)){
+            const txt = dec.decode(e.payload);
+            textFiles.push({ name:normName, text:txt });
+            if(!previewHtml && /(^|\/)index\.html?$/i.test(normName)) previewHtml = txt;
+            externalHits = externalHits.concat(scanExternalLinks(txt, normName));
+          }
+        }
+      }
+
+      hasRootIndex = exactSet.has('index.html');
+      if(!hasRootIndex){
+        const alt = Array.from(exactSet).find(n => /(^|\/)index\.html$/i.test(n));
+        if(alt) nestedIndex = alt;
+      }
+
+      const seenMismatch = new Set();
+      for(const tf of textFiles){
+        const refs = extractLocalAssetRefs(tf.text, tf.name);
+        for(const r of refs){
+          if(!exactSet.has(r.resolved) && lowerMap.has(r.resolved.toLowerCase())){
+            const actualEntry = lowerMap.get(r.resolved.toLowerCase());
+            const key = `${r.resolved}=>${actualEntry}`;
+            if(!seenMismatch.has(key)){
+              seenMismatch.add(key);
+              caseMismatches.push({ sourceFile:tf.name, requested:r.resolved, actual:actualEntry });
+            }
+          }
+        }
+      }
+
+      sabAudit = detectSabIsolationIssues(textFiles);
+    } else {
+      previewHtml = htmlText || '';
+      externalHits = scanExternalLinks(previewHtml, fileName);
+      sabAudit = detectSabIsolationIssues([{ name:fileName, text:previewHtml }]);
+    }
+
+    // Rule 1: ROOT_INDEX_HTML
+    rules.push({
+      code:'ROOT_INDEX_HTML',
+      status: hasRootIndex ? 'pass' : 'fail',
+      zhTitle: hasRootIndex ? '压缩包根目录 index.html 存在' : '缺少根目录 index.html（平台解压直访必报 404）',
+      enTitle: hasRootIndex ? 'Root index.html verified at archive root' : 'Missing root index.html (404 Not Found on portal CDN)',
+      zhDetail: hasRootIndex
+        ? `index.html 位于压缩包根目录（共 ${zipEntryCount || 1} 个条目）`
+        : (nestedIndex ? `检测到嵌套路径 ${nestedIndex}，根目录缺少 index.html，itch.io / 微信 / Poki 解压后入口报 404` : '压缩包内未找到任何 index.html 入口文件'),
+      enDetail: hasRootIndex
+        ? `index.html @ ZIP root (${zipEntryCount || 1} entries)`
+        : (nestedIndex ? `Nested entry ${nestedIndex} detected (missing root index.html causes 404 on itch.io / Poki / WeChat)` : 'No index.html found anywhere in archive'),
+      val: hasRootIndex ? 'ROOT OK' : 'MISSING 404',
+      threshold:'index.html @ root',
+      zhFix: hasRootIndex
+        ? '无需修改'
+        : `进入构建目录内部再压缩（例如进入 ${nestedIndex ? nestedIndex.split('/')[0] + '/' : 'dist/'} 全选文件打包），让 index.html 直接位于 ZIP 根目录`,
+      enFix: hasRootIndex
+        ? 'No action needed'
+        : `Zip the contents inside ${nestedIndex ? nestedIndex.split('/')[0] + '/' : 'dist/'} directly so index.html sits at the archive root`
+    });
+
+    // Rule 2: STATIC_ASSET_SIZE (Static asset & initial bundle size budget)
+    const sizeMiB = effectiveBytes / (1024 * 1024);
+    const texMaxSide = Math.max(maxTex.w, maxTex.h);
+    const sizeProblemsZh = [];
+    const sizeProblemsEn = [];
+    if(sizeMiB > 4){
+      sizeProblemsZh.push(`整包解压 ${sizeMiB.toFixed(2)} MiB 超过微信 4 MiB 首包上限`);
+      sizeProblemsEn.push(`Uncompressed bundle ${sizeMiB.toFixed(2)} MiB exceeds WeChat 4 MiB cap`);
+    }
+    if(oversizedAssets.length > 0){
+      const top = oversizedAssets[0];
+      sizeProblemsZh.push(`单文件 ${top.name} 达 ${(top.bytes/(1024*1024)).toFixed(2)} MiB（超 2 MiB 静态资源预警线）`);
+      sizeProblemsEn.push(`Single asset ${top.name} is ${(top.bytes/(1024*1024)).toFixed(2)} MiB (> 2 MiB static asset warning threshold)`);
+    }
+    if(texMaxSide > 4096){
+      sizeProblemsZh.push(`贴图 ${maxTex.w}x${maxTex.h} 超过 iOS 4096px 显存上限`);
+      sizeProblemsEn.push(`Texture ${maxTex.w}x${maxTex.h} exceeds iOS 4096px GPU limit`);
+    }
+    if(externalHits.length > 0){
+      sizeProblemsZh.push(`含 ${externalHits.length} 条外部网络脚本或样式链接`);
+      sizeProblemsEn.push(`${externalHits.length} external CDN link(s) blocked offline`);
+    }
+    if(backslashes.length > 0){
+      sizeProblemsZh.push(`含 ${backslashes.length} 条 Windows 反斜杠路径`);
+      sizeProblemsEn.push(`${backslashes.length} Windows backslash path(s)`);
+    }
+
+    const sizeFail = sizeMiB > 4 || oversizedAssets.length > 0 || texMaxSide > 4096 || externalHits.length > 0 || backslashes.length > 0;
+    const sizeWarn = !sizeFail && texMaxSide > 2048;
+    const sizeStatus = sizeFail ? 'fail' : (sizeWarn ? 'warn' : 'pass');
+    const detailSizeZh = `总解压体积 ${formatBytes(effectiveBytes)}（最大单文件 ${largestAsset.name}: ${formatBytes(largestAsset.bytes)}） | 贴图 ${texMaxSide > 0 ? maxTex.w + 'x' + maxTex.h : '<=1024px'} | 外链 ${externalHits.length}`;
+    const detailSizeEn = `Uncompressed ${formatBytes(effectiveBytes)} (Largest: ${largestAsset.name} ${formatBytes(largestAsset.bytes)}) | MaxTex ${texMaxSide > 0 ? maxTex.w + 'x' + maxTex.h : '<=1024px'} | ExtLinks ${externalHits.length}`;
+
+    rules.push({
+      code:'STATIC_ASSET_SIZE',
+      status: sizeStatus,
+      zhTitle: sizeStatus === 'pass'
+        ? `静态资源体积合规（总包 ${sizeMiB.toFixed(2)} MiB，单文件 <= 2 MiB，6 平台通用）`
+        : `静态资源超体积预警：${sizeProblemsZh.join('；')}`,
+      enTitle: sizeStatus === 'pass'
+        ? `Static asset budget clear (${sizeMiB.toFixed(2)} MiB total, <= 2 MiB/file)`
+        : `Oversized static asset warning: ${sizeProblemsEn.join('; ')}`,
+      zhDetail: detailSizeZh,
+      enDetail: detailSizeEn,
+      val: sizeStatus === 'pass' ? `${sizeMiB.toFixed(2)} MiB OK` : `${sizeMiB.toFixed(2)} MiB OVER`,
+      threshold:'总包 <= 4 MiB · 单文件 <= 2 MiB',
+      zhFix: sizeStatus === 'pass'
+        ? '无需修改'
+        : '将无损 WAV 音频转为 64-96kbps OGG 或 MP3（体积通常可降 90%），贴图转 WebP 并控制在 2048px 内，非首屏关卡拆分子包按需加载',
+      enFix: sizeStatus === 'pass'
+        ? 'No action needed'
+        : 'Convert uncompressed WAV audio to 64-96kbps OGG/MP3 (~90% smaller), keep textures <= 2048px WebP, and split non-boot assets'
+    });
+
+    // Rule 3: ASSET_PATH_CASE_404
+    rules.push({
+      code:'ASSET_PATH_CASE_404',
+      status: caseMismatches.length === 0 ? 'pass' : 'fail',
+      zhTitle: caseMismatches.length === 0
+        ? '资源路径大小写精确一致（Linux CDN 安全）'
+        : `拦截 ${caseMismatches.length} 处资源路径大小写不一致（Linux 服务器必报 404）`,
+      enTitle: caseMismatches.length === 0
+        ? 'Asset path casing matches archive entries (Linux CDN safe)'
+        : `${caseMismatches.length} case-mismatched asset path(s) (404 on Linux CDN)`,
+      zhDetail: caseMismatches.length === 0
+        ? 'HTML/JS/CSS 引用与包内实际路径大小写一致'
+        : caseMismatches.map(m => `${m.sourceFile} 请求 "${m.requested}" != 包内实际 "${m.actual}"`).join(' | '),
+      enDetail: caseMismatches.length === 0
+        ? '0 case-sensitivity mismatches across HTML/JS/CSS references'
+        : caseMismatches.map(m => `${m.sourceFile} requests "${m.requested}" != archive entry "${m.actual}"`).join(' | '),
+      val: caseMismatches.length === 0 ? 'CASE OK' : `${caseMismatches.length} x 404`,
+      threshold:'100% 大小写一致',
+      zhFix: caseMismatches.length === 0
+        ? '无需修改'
+        : '将包内文件名与代码引用统一改为全小写加下划线（如 hero_idle.png、bgm_main.ogg）',
+      enFix: caseMismatches.length === 0
+        ? 'No action needed'
+        : 'Rename files with git mv to lowercase and unify code references for Linux CDNs'
+    });
+
+    // Rule 4: SAB_COOP_COEP_HEADER
+    const hasSab = sabAudit.sabHits.length > 0;
+    const sabUnguarded = hasSab && !sabAudit.hasCoiGuard && !sabAudit.hasCoiServiceWorker;
+    const sabStatus = sabUnguarded ? 'fail' : (hasSab ? 'warn' : 'pass');
+    rules.push({
+      code:'SAB_COOP_COEP_HEADER',
+      status: sabStatus,
+      zhTitle: sabStatus === 'fail'
+        ? 'SharedArrayBuffer 跨域头缺失告警（缺 COOP/COEP 隔离保护会白屏）'
+        : (sabStatus === 'warn' ? '检测到受保护的 SharedArrayBuffer（需在平台勾选跨域隔离头）' : '无未受保护的 SharedArrayBuffer 跨域隔离依赖'),
+      enTitle: sabStatus === 'fail'
+        ? 'SharedArrayBuffer missing COOP/COEP cross-origin isolation guard'
+        : (sabStatus === 'warn' ? 'Guarded SharedArrayBuffer detected (enable portal COOP/COEP toggle)' : 'No unguarded SharedArrayBuffer dependency'),
+      zhDetail: hasSab
+        ? `${sabAudit.sabHits.join(' | ')} -> crossOriginIsolated 降级保护: ${sabAudit.hasCoiGuard ? '有' : '缺失'}`
+        : '单线程 WebGL / WASM，兼容标准平台 iframe',
+      enDetail: hasSab
+        ? `${sabAudit.sabHits.join(' | ')} -> crossOriginIsolated guard: ${sabAudit.hasCoiGuard ? 'present' : 'missing'}`
+        : 'Single-thread WebGL/WASM compatible with standard portal iframes',
+      val: sabStatus === 'fail' ? 'NO COOP/COEP' : (sabStatus === 'warn' ? 'NEED HEADER' : 'ISOLATION OK'),
+      threshold:'单线程或 COOP+COEP',
+      zhFix: sabStatus === 'pass'
+        ? '无需修改'
+        : 'Godot 4 / Unity 导出 Web 包建议关闭 Threads 改用单线程 WASM；若需多线程则在 itch.io 勾选 SharedArrayBuffer 支持并加 crossOriginIsolated 降级判断',
+      enFix: sabStatus === 'pass'
+        ? 'No action needed'
+        : 'Export single-threaded WASM (Threads=Off), or enable portal COOP/COEP headers and guard with window.crossOriginIsolated'
+    });
+
+    const hint = safeHint || extractSafeZoneHintsFromHtml(previewHtml || '');
+    safeState.top = hint.top;
+    safeState.bot = hint.bot;
+    safeState.right = hint.right;
+    $('rngTop').value = safeState.top;
+    $('rngBot').value = safeState.bot;
+    $('rngRight').value = safeState.right;
+
+    const elapsedMs = Math.max(0.4, performance.now() - t0);
+    lastPreviewHtml = previewHtml || buildFallbackPreviewHtml(fileName, hasRootIndex && !sizeFail && caseMismatches.length === 0 && !sabUnguarded);
+
+    const corePass = hasRootIndex && caseMismatches.length === 0 && !sabUnguarded && externalHits.length === 0 && backslashes.length === 0;
+    currentReport = {
+      caseId: caseId || 'custom_local_file',
+      caseState: caseState || 'custom',
+      fileName,
+      mode,
+      archiveRawBytes,
+      effectiveBytes,
+      sizeMiB: Number(sizeMiB.toFixed(2)),
+      largestAsset,
+      oversizedAssets,
+      maxTex,
+      externalHits,
+      caseMismatches,
+      sabAudit,
+      hasRootIndex,
+      nestedIndex,
+      rules,
+      elapsedMs: Number(elapsedMs.toFixed(1)),
+      portals: PORTALS.map(p => ({
+        ...p,
+        pass: corePass && sizeMiB <= p.maxMiB && texMaxSide <= p.maxTex && oversizedAssets.length === 0
+      }))
+    };
+
+    renderAll();
+  }
+
+  function evaluateSafeZone(){
+    const preset = SAFE_PRESETS[safeState.preset] || SAFE_PRESETS.shorts;
+    const issues = [];
+    if(safeState.top < preset.top) issues.push({ edge:'TOP', actual:safeState.top, req:preset.top });
+    if(safeState.bot < preset.bot) issues.push({ edge:'BOTTOM', actual:safeState.bot, req:preset.bot });
+    if(safeState.right < preset.right) issues.push({ edge:'RIGHT', actual:safeState.right, req:preset.right });
+    return { preset, issues, ok: issues.length === 0 };
+  }
+
+  /* ---------- Report Payload Builders (JSON, HTML, TXT) ---------- */
+  function buildStructuredPayload(allRules, safeEval){
+    const failRules = allRules.filter(r => r.status === 'fail');
+    const warnRules = allRules.filter(r => r.status === 'warn');
+    const isAllGreen = failRules.length === 0 && warnRules.length === 0;
+    const portalsPassed = currentReport.portals.filter(p => p.pass && safeEval.ok).length;
+    return {
+      schema: 'h5-ship-preflight-report/v2.2',
+      tool_url: PUBLIC_TOOL_URL,
+      offline_zero_upload: true,
+      generated_at: new Date().toISOString(),
+      source: {
+        case_id: currentReport.caseId,
+        state: currentReport.caseState,
+        file_name: currentReport.fileName,
+        input_mode: currentReport.mode,
+        archive_raw_bytes: currentReport.archiveRawBytes
+      },
+      verdict: {
+        exit_code: failRules.length === 0 ? 0 : 1,
+        status: isAllGreen ? 'ALL_GREEN_PASS' : (failRules.length === 0 ? 'PASS_WITH_WARNINGS' : 'BLOCKED'),
+        all_green: isAllGreen,
+        blockers_count: failRules.length,
+        warnings_count: warnRules.length,
+        portals_passed: portalsPassed,
+        portals_total: currentReport.portals.length,
+        elapsed_ms: currentReport.elapsedMs
+      },
+      readme_badge_markdown: isAllGreen ? README_BADGE_MD : null,
+      metrics: {
+        uncompressed_bytes: currentReport.effectiveBytes,
+        uncompressed_mib: currentReport.sizeMiB,
+        largest_asset: currentReport.largestAsset,
+        oversized_assets_count: currentReport.oversizedAssets.length,
+        case_mismatch_count: currentReport.caseMismatches.length,
+        sab_calls_count: currentReport.sabAudit.sabHits.length,
+        safe_zone_9x16: {
+          preset: safeState.preset,
+          top_pct: safeState.top,
+          bottom_pct: safeState.bot,
+          right_pct: safeState.right,
+          ok: safeEval.ok
+        }
+      },
+      rules: allRules.map(r => ({
+        code: r.code,
+        status: r.status.toUpperCase(),
+        title: lang === 'zh' ? r.zhTitle : r.enTitle,
+        measured: r.val,
+        threshold: r.threshold,
+        detail: lang === 'zh' ? r.zhDetail : r.enDetail,
+        remediation: lang === 'zh' ? r.zhFix : r.enFix
+      })),
+      portals: currentReport.portals.map(p => ({
+        id: p.id,
+        name: lang === 'zh' ? p.name : p.en,
+        max_mib: p.maxMiB,
+        passed: Boolean(p.pass && safeEval.ok)
+      }))
+    };
+  }
+
+  function buildPlainTextReport(structured){
+    const isZh = lang === 'zh';
+    const v = structured.verdict;
+    const lines = [
+      isZh ? '=== H5 Ship Preflight 离线发版自检报告 ===' : '=== H5 Ship Preflight Offline Verification Report ===',
+      `${isZh ? '检测对象' : 'Target Build'}: ${structured.source.file_name} (${structured.source.case_id} / ${structured.source.state})`,
+      `${isZh ? '隐私模式' : 'Privacy Mode'}: ${isZh ? '浏览器本地内存解析 · 0 字节上传' : 'Local In-Memory Scan · 0 Bytes Uploaded'}`,
+      `${isZh ? '总结判定' : 'Final Verdict'}: EXIT ${v.exit_code} · ${v.status} (${isZh ? '阻断 ' + v.blockers_count + ' 项 / 告警 ' + v.warnings_count + ' 项 / 耗时 ' + v.elapsed_ms + ' ms' : v.blockers_count + ' blockers / ' + v.warnings_count + ' warnings / ' + v.elapsed_ms + ' ms'})`,
+      `${isZh ? '平台过检' : 'Portals Cleared'}: ${v.portals_passed} / ${v.portals_total}`,
+      ''
+    ];
+    structured.rules.forEach((r, idx) => {
+      lines.push(`[${idx + 1}] [${r.status}] ${r.code} - ${r.title}`);
+      lines.push(`    ${isZh ? '实测明细' : 'Measured'}: ${r.detail}`);
+      if(r.status !== 'PASS'){
+        lines.push(`    ${isZh ? '修复建议' : 'Fix Advice'}: ${r.remediation}`);
+      }
+    });
+    if(structured.readme_badge_markdown){
+      lines.push('');
+      lines.push(isZh ? 'README 过检徽章 Markdown:' : 'README Pass Badge Markdown:');
+      lines.push(structured.readme_badge_markdown);
+    }
+    lines.push('');
+    lines.push(`${isZh ? '在线免费复检' : 'Free Offline Workbench'}: ${PUBLIC_TOOL_URL}`);
+    return lines.join('\n');
+  }
+
+  function buildStandaloneHtmlReport(structured){
+    const isZh = lang === 'zh';
+    const v = structured.verdict;
+    const isPass = v.exit_code === 0;
+    const accent = isPass ? '#10e8a8' : '#ff4d6d';
+    const rowsHtml = structured.rules.map(r => {
+      const cls = r.status === 'PASS' ? 'pass' : (r.status === 'WARN' ? 'warn' : 'fail');
+      return `<tr class="${cls}">
+        <td class="mono">${escapeHtml(r.code)}</td>
+        <td><span class="tag ${cls}">${escapeHtml(r.status)}</span></td>
+        <td><strong>${escapeHtml(r.title)}</strong><div class="sub">${escapeHtml(r.detail)}</div></td>
+        <td class="mono val-col">${escapeHtml(r.measured)}</td>
+        <td class="fix-col">${escapeHtml(r.remediation)}</td>
+      </tr>`;
+    }).join('');
+
+    const portalsHtml = structured.portals.map(p =>
+      `<span class="chip ${p.passed ? 'ok' : 'bad'}">${escapeHtml(p.name)}: ${p.passed ? 'PASS' : 'BLOCK'} (&lt;=${p.max_mib}M)</span>`
+    ).join('');
+
+    const badgeBlock = structured.readme_badge_markdown
+      ? `<section class="card badge-box">
+          <h2>${isZh ? 'README 过检 Markdown 徽章' : 'README Pass Markdown Badge'}</h2>
+          <pre>${escapeHtml(structured.readme_badge_markdown)}</pre>
+        </section>`
+      : '';
+
+    return `<!doctype html>
+<html lang="${isZh ? 'zh-CN' : 'en'}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>H5 Ship Preflight Report · ${escapeHtml(structured.source.file_name)}</title>
+<style>
+body{margin:0;padding:24px;background:#070b13;color:#eef4ff;font:14px/1.55 "PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+.wrap{max-width:960px;margin:0 auto}
+.hero{padding:16px 18px;border-radius:12px;border:1.5px solid ${accent};background:#111a2d;margin-bottom:16px}
+.hero h1{margin:0 0 6px;font-size:18px;color:${accent}}
+.meta{font-family:Consolas,monospace;font-size:12px;color:#9bb1d4}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.chip{padding:4px 9px;border-radius:6px;font-family:Consolas,monospace;font-size:12px;border:1px solid #354d7a}
+.chip.ok{border-color:#10e8a8;color:#a4fae0;background:rgba(16,232,168,.12)}
+.chip.bad{border-color:#ff4d6d;color:#ffbac7;background:rgba(255,77,109,.12)}
+.card{background:#111a2d;border:1px solid #243454;border-radius:12px;padding:14px;margin-bottom:16px}
+.card h2{margin:0 0 10px;font-size:15px}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{padding:8px 10px;border-bottom:1px solid #243454;text-align:left;vertical-align:top}
+th{color:#9bb1d4;font-size:12px;background:#0b111e}
+.mono{font-family:Consolas,monospace;font-size:12px}
+.sub{font-family:Consolas,monospace;font-size:11.5px;color:#9bb1d4;margin-top:4px}
+.tag{display:inline-block;padding:2px 7px;border-radius:4px;font-family:Consolas,monospace;font-size:11px;font-weight:800}
+.tag.pass{background:#10e8a8;color:#031c15}
+.tag.warn{background:#ffb74d;color:#201402}
+.tag.fail{background:#ff4d6d;color:#1e0409}
+.badge-box{border-color:#10e8a8}
+pre{margin:0;padding:10px;border-radius:8px;background:#060a11;border:1px solid #243454;color:#b8f7e6;white-space:pre-wrap;word-break:break-all;font-family:Consolas,monospace;font-size:12px}
+td.fix-col{min-width:110px}
+td.val-col{white-space:nowrap}
+a{color:#38d9f5}
+.foot{font-size:12px;color:#7187ad;margin-top:16px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="hero">
+    <h1>H5 Ship Preflight · EXIT ${v.exit_code} (${escapeHtml(v.status)})</h1>
+    <div class="meta">${isZh ? '文件' : 'Target'}: ${escapeHtml(structured.source.file_name)} | ${isZh ? '耗时' : 'Elapsed'}: ${v.elapsed_ms} ms | ${isZh ? '平台通过' : 'Portals'}: ${v.portals_passed}/${v.portals_total} | ${isZh ? '本地 0 字节上传' : '0 Bytes Uploaded'}</div>
+    <div class="chips">${portalsHtml}</div>
+  </div>
+  <section class="card">
+    <h2>${isZh ? '红绿检测明细与修复建议' : 'Preflight Checklist & Remediation'}</h2>
+    <table>
+      <thead><tr>
+        <th>${isZh ? '规则' : 'Rule'}</th>
+        <th>${isZh ? '结果' : 'Status'}</th>
+        <th>${isZh ? '检测详情' : 'Details'}</th>
+        <th>${isZh ? '实测值' : 'Measured'}</th>
+        <th>${isZh ? '修复建议' : 'Fix Advice'}</th>
+      </tr></thead>
+      <tbody>${rowsHtml}</tbody>
+    </table>
+  </section>
+  ${badgeBlock}
+  <div class="foot">${isZh ? '由纯前端离线工具生成，复检入口：' : 'Generated offline by '}<a href="${PUBLIC_TOOL_URL}">${PUBLIC_TOOL_URL}</a> · ${escapeHtml(structured.generated_at)}</div>
+</div>
+</body>
+</html>`;
+  }
+
+  /* ---------- Render UI ---------- */
+  function buildSandboxedSrcdoc(rawHtml){
+    const csp = '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'; img-src data:;">';
+    const transparentPixel = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+    const cleaned = rawHtml
+      .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '')
+      .replace(/<link\b[^>]*>/gi, '')
+      .replace(/<(?:audio|video|source|iframe|embed|object)\b[^>]*>/gi, '')
+      .replace(/(<img\b[^>]*?\bsrc\s*=\s*["'])(?!data:)[^"']*(["'])/gi, `$1${transparentPixel}$2`);
+    if(/<head\b[^>]*>/i.test(cleaned)) return cleaned.replace(/<head\b[^>]*>/i, m => m + csp);
+    return `<!doctype html><html><head>${csp}</head><body>${cleaned}</body></html>`;
+  }
+
+  function buildFallbackPreviewHtml(name, ok){
+    const accent = ok ? '#10e8a8' : '#ff4d6d';
+    return `<!doctype html><html><head><style>
+      body{margin:0;height:100vh;background:radial-gradient(circle at 50% 36%,#1b2c4e,#080d18 76%);color:#e9f2ff;font-family:system-ui,sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+      .orb{width:84px;height:84px;border-radius:20px;border:2px solid ${accent};background:rgba(16,24,42,.88);display:grid;place-items:center;font-weight:800;font-size:20px;color:${accent}}
+      .lbl{margin-top:10px;font-size:11px;opacity:.82;max-width:78%;word-break:break-all}
+    </style></head><body><div class="orb">H5</div><div class="lbl">${escapeHtml(name)}</div></body></html>`;
+  }
+
+  function renderSampleBar(){
+    const isFault = activeMode === 'fault';
+    const dict = I18N[lang];
+    $('btnStateFault').classList.toggle('active', isFault);
+    $('btnStateFixed').classList.toggle('active', !isFault);
+    $('btnQuickFlip').textContent = isFault ? dict.btnQuickFlipToFix : dict.btnQuickFlipToFault;
+    $('btnQuickFlip').className = 'btn ' + (isFault ? 'btn-pri' : 'btn-fail');
+
+    document.querySelectorAll('.sample-card').forEach(btn => {
+      const cid = btn.getAttribute('data-case');
+      const isAct = cid === activeCaseId;
+      btn.classList.toggle('active', isAct);
+      btn.classList.toggle('state-fault', isAct && isFault);
+      btn.classList.toggle('state-fixed', isAct && !isFault);
+      btn.setAttribute('aria-selected', isAct ? 'true' : 'false');
+    });
+
+    const zh = lang === 'zh';
+    $('badgeSample0').textContent = (activeCaseId === 'typical_rejected_bundle' && !isFault) ? (zh ? '全绿过检' : 'ALL PASS') : (zh ? '3 项打回' : '3 BLOCKERS');
+    $('badgeSample1').textContent = (activeCaseId === 'missing_root_index' && !isFault) ? (zh ? '根目录 OK' : 'ROOT OK') : (zh ? '404 入口' : 'ROOT 404');
+    $('badgeSample2').textContent = (activeCaseId === 'case_mismatch_404' && !isFault) ? (zh ? '大小写 OK' : 'CASE OK') : 'Linux 404';
+    $('badgeSample3').textContent = (activeCaseId === 'sab_coop_coep' && !isFault) ? (zh ? '单线程 OK' : 'WASM OK') : 'COOP/COEP';
+
+    $('subSample0').textContent = zh ? '缺根目录 index.html + 4.80 MiB 超体积 + 9:16 越界' : 'Missing root index.html + 4.80 MiB + 9:16 clip';
+    $('subSample1').textContent = zh ? '外层多套 release-v1/ 目录导致解压 404' : 'Nested release-v1/index.html -> portal 404';
+    $('subSample2').textContent = zh ? 'heroidle.png != HeroIdle.png 线上缺图' : 'heroidle.png != HeroIdle.png on Linux CDN';
+    $('subSample3').textContent = zh ? '多线程 WASM 缺跨域隔离响应头白屏' : 'Unguarded SharedArrayBuffer without COOP/COEP';
+  }
+
+  function renderCompareStrip(safeEval){
+    const zh = lang === 'zh';
+    const rRoot = currentReport.rules.find(r => r.code === 'ROOT_INDEX_HTML');
+    const rSize = currentReport.rules.find(r => r.code === 'STATIC_ASSET_SIZE');
+    const items = [
+      {
+        ok: rRoot && rRoot.status === 'pass',
+        label: zh ? '1. 根目录 index.html' : '1. Root index.html',
+        badVal: currentReport.nestedIndex ? `${currentReport.nestedIndex} (404)` : 'MISSING',
+        targetVal: 'index.html @ root',
+        okVal: 'index.html @ root'
+      },
+      {
+        ok: rSize && rSize.status === 'pass',
+        label: zh ? '2. 静态资源体积' : '2. Static Asset Size',
+        badVal: `${currentReport.sizeMiB.toFixed(2)} MiB (> 4 MiB)`,
+        targetVal: '<= 4 MiB / <= 2 MiB',
+        okVal: `${currentReport.sizeMiB.toFixed(2)} MiB (<= 4 MiB)`
+      },
+      {
+        ok: safeEval.ok,
+        label: zh ? '3. 9:16 竖屏安全区' : '3. 9:16 Safe-Zone',
+        badVal: `${zh ? '顶' : 'T'}${safeState.top}% / ${zh ? '底' : 'B'}${safeState.bot}% / ${zh ? '右' : 'R'}${safeState.right}%`,
+        targetVal: `>= ${safeEval.preset.top}% / ${safeEval.preset.bot}% / ${safeEval.preset.right}%`,
+        okVal: `${zh ? '顶' : 'T'}${safeState.top}% / ${zh ? '底' : 'B'}${safeState.bot}% / ${zh ? '右' : 'R'}${safeState.right}%`
+      }
+    ];
+    $('compareStrip').innerHTML = items.map(it => `
+      <div class="cmp-item ${it.ok ? 'is-ok' : 'is-bad'}">
+        <div class="cmp-top">
+          <span class="cmp-label">${escapeHtml(it.label)}</span>
+          <span class="cmp-tag">${it.ok ? 'PASS' : 'BLOCK'}</span>
+        </div>
+        <div class="cmp-diff">
+          ${it.ok
+            ? `<span class="ok-txt">${escapeHtml(it.okVal)}</span>`
+            : `<span class="bad-txt">${escapeHtml(it.badVal)}</span> -> <span class="ok-txt">${escapeHtml(it.targetVal)}</span>`
+          }
+        </div>
+      </div>
+    `).join('');
+  }
+
+  function renderAll(){
+    if(!currentReport) return;
+    renderSampleBar();
+    const safeEval = evaluateSafeZone();
+
+    const safeRule = {
+      code:'SAFE_ZONE_9X16',
+      status: safeEval.ok ? 'pass' : 'fail',
+      zhTitle: safeEval.ok
+        ? `9:16 竖屏安全区合规（${safeEval.preset.label} 零遮挡）`
+        : `9:16 竖屏安全区越界（${safeEval.issues.map(i => i.edge + ' ' + i.actual + '%<' + i.req + '%').join(' / ')}）`,
+      enTitle: safeEval.ok
+        ? `9:16 Portrait Safe-Zone clear (${safeEval.preset.label} zero occlusion)`
+        : `9:16 Safe-Zone collision (${safeEval.issues.map(i => i.edge + ' ' + i.actual + '%<' + i.req + '%').join(' / ')})`,
+      zhDetail: safeEval.ok
+        ? `TOP ${safeState.top}% >= ${safeEval.preset.top}% | BOT ${safeState.bot}% >= ${safeEval.preset.bot}% | RIGHT ${safeState.right}% >= ${safeEval.preset.right}%`
+        : `1080x1920 竖屏遮挡：当前顶 ${safeState.top}% / 底 ${safeState.bot}% / 右 ${safeState.right}% 落入系统胶囊与底部操作区`,
+      enDetail: safeEval.ok
+        ? `TOP ${safeState.top}% >= ${safeEval.preset.top}% | BOT ${safeState.bot}% >= ${safeEval.preset.bot}% | RIGHT ${safeState.right}% >= ${safeEval.preset.right}%`
+        : `1080x1920 portrait overlay collision: Top ${safeState.top}% / Bottom ${safeState.bot}% / Right ${safeState.right}% clipped by host chrome`,
+      val: safeEval.ok ? 'SAFE OK' : `${safeEval.issues.length} BREACH`,
+      threshold: `T>=${safeEval.preset.top}% B>=${safeEval.preset.bot}% R>=${safeEval.preset.right}%`,
+      zhFix: safeEval.ok ? '无需修改' : `将顶部 HUD 下移至 >= ${safeEval.preset.top}%（建议 16%）、底部按钮上移至 >= ${safeEval.preset.bot}%（建议 27%）、右侧留白 >= ${safeEval.preset.right}%（建议 22%）`,
+      enFix: safeEval.ok ? 'No action needed' : `Move Top HUD >= ${safeEval.preset.top}% (16% rec), Bottom CTA >= ${safeEval.preset.bot}% (27% rec), Right margin >= ${safeEval.preset.right}% (22% rec)`
+    };
+
+    const rawRules = currentReport.rules.concat([safeRule]);
+    const weight = { fail:0, warn:1, pass:2 };
+    const allRules = rawRules.slice().sort((a, b) => weight[a.status] - weight[b.status]);
+
+    const failCount = allRules.filter(r => r.status === 'fail').length;
+    const warnCount = allRules.filter(r => r.status === 'warn').length;
+    const isAllGreen = failCount === 0 && warnCount === 0;
+    const portalsPassed = currentReport.portals.filter(p => p.pass && safeEval.ok).length;
+
+    const banner = $('statusBanner');
+    banner.className = 'status-banner ' + (isAllGreen ? 'is-pass' : 'is-fail');
+    $('leftDot').className = 'dot ' + (isAllGreen ? 'green' : 'red');
+    $('rightDot').className = 'dot ' + (safeEval.ok ? 'green' : 'red');
+    $('reportDot').className = 'dot ' + (isAllGreen ? 'green' : 'red');
+    $('activeFileTag').textContent = `${currentReport.fileName} (${formatBytes(currentReport.archiveRawBytes)})`;
+
+    // Show README Pass Markdown Badge card ONLY when all checks are GREEN (EXIT 0)
+    const badgeCard = $('readmeBadgeCard');
+    badgeCard.classList.toggle('hidden', !isAllGreen);
+    $('readmeBadgeInput').textContent = README_BADGE_MD;
+
+    if(isAllGreen){
+      $('exitPill').textContent = 'EXIT 0 · ALL GREEN';
+      $('statusTitle').textContent = lang === 'zh'
+        ? `全绿过检：${allRules.length} 项规则与 9:16 安全区全部通过，可复制下方 README 过检徽章`
+        : `ALL GREEN PASS: All ${allRules.length} checks & 9:16 safe-zone cleared. Copy your README badge below`;
+    } else {
+      $('exitPill').textContent = `EXIT 1 · ${failCount} ${failCount === 1 ? 'BLOCKER' : 'BLOCKERS'}`;
+      $('statusTitle').textContent = lang === 'zh'
+        ? `拦截 ${failCount} 项高频打回错误，全部修复转绿后自动解锁 README 过检徽章`
+        : `Intercepted ${failCount} rejection blocker(s) offline. Fix all to unlock README pass badge`;
+    }
+
+    $('valPortals').textContent = `${portalsPassed} / 6`;
+    $('chipPortals').className = 'm-chip ' + (portalsPassed === 6 ? 'ok' : 'bad');
+
+    $('valSafe').textContent = safeEval.ok
+      ? (lang === 'zh' ? '零遮挡' : 'CLEAR')
+      : (lang === 'zh' ? `越界 (${safeEval.issues.length})` : `CLIP (${safeEval.issues.length})`);
+    $('chipSafe').className = 'm-chip ' + (safeEval.ok ? 'ok' : 'bad');
+    $('valTime').textContent = currentReport.elapsedMs.toFixed(1) + ' ms';
+
+    renderCompareStrip(safeEval);
+
+    $('rulesList').innerHTML = allRules.map(r => {
+      const title = lang === 'zh' ? r.zhTitle : r.enTitle;
+      const detail = lang === 'zh' ? r.zhDetail : r.enDetail;
+      const fix = lang === 'zh' ? r.zhFix : r.enFix;
+      const bClass = r.status === 'fail' ? 'badge-fail' : (r.status === 'warn' ? 'badge-warn' : 'badge-pass');
+      const fixHtml = r.status !== 'pass'
+        ? `<div class="rule-fix"><b>${lang === 'zh' ? '修复建议：' : 'Fix: '}</b>${escapeHtml(fix)}</div>`
+        : '';
+      return `<div class="rule-row ${r.status}">
+        <span class="badge ${bClass}">${r.status.toUpperCase()}</span>
+        <div>
+          <div class="rule-head"><span class="rule-code">${escapeHtml(r.code)}</span> · ${escapeHtml(title)}</div>
+          <div class="rule-detail">${escapeHtml(detail)}</div>
+          ${fixHtml}
+        </div>
+        <div class="rule-val">${escapeHtml(r.val)}</div>
+      </div>`;
+    }).join('');
+
+    $('portalStrip').innerHTML = currentReport.portals.map(p => {
+      const pOk = p.pass && safeEval.ok;
+      return `<div class="portal-pill ${pOk ? 'ok' : 'bad'}">
+        <div class="portal-name">${escapeHtml(lang === 'zh' ? p.name : p.en)}</div>
+        <div class="portal-cap">${pOk ? 'PASS' : 'BLOCK'} · <=${p.maxMiB}M</div>
+      </div>`;
+    }).join('');
+
+    $('previewFrame').srcdoc = buildSandboxedSrcdoc(lastPreviewHtml);
+    updateSvgOverlay(safeEval);
+
+    const structured = buildStructuredPayload(allRules, safeEval);
+    const plainTxt = buildPlainTextReport(structured);
+    const htmlReport = buildStandaloneHtmlReport(structured);
+    window.__H5_PREFLIGHT_LAST_REPORT__ = structured;
+    window.__H5_PREFLIGHT_LAST_TXT__ = plainTxt;
+    window.__H5_PREFLIGHT_LAST_HTML__ = htmlReport;
+    window.__H5_PREFLIGHT_README_BADGE_MD__ = README_BADGE_MD;
+
+    $('reportTxtView').textContent = plainTxt;
+    $('reportJsonView').textContent = JSON.stringify(structured, null, 2);
+    $('reportTableBody').innerHTML = allRules.map(r => {
+      const bClass = r.status === 'fail' ? 'badge-fail' : (r.status === 'warn' ? 'badge-warn' : 'badge-pass');
+      return `<tr>
+        <td class="mono">${escapeHtml(r.code)}</td>
+        <td><span class="badge ${bClass}">${r.status.toUpperCase()}</span></td>
+        <td class="mono">${escapeHtml(r.val)}</td>
+        <td class="mono">${escapeHtml(r.threshold)}</td>
+        <td>${escapeHtml(lang === 'zh' ? r.zhFix : r.enFix)}</td>
+      </tr>`;
+    }).join('');
+  }
+
+  function updateSvgOverlay(safeEval){
+    const p = safeEval.preset;
+    const H = 640, W = 360;
+    const topH = Math.round(H * p.top / 100);
+    const botH = Math.round(H * p.bot / 100);
+    const botY = H - botH;
+    const rightW = Math.round(W * p.right / 100);
+    const rightX = W - rightW;
+
+    $('svgTopZone').setAttribute('height', topH);
+    $('svgTopHatch').setAttribute('height', topH);
+    $('svgTopLine').setAttribute('y1', topH);
+    $('svgTopLine').setAttribute('y2', topH);
+    $('svgTopLbl').textContent = `TOP DANGER · ${p.top}% (${Math.round(1920*p.top/100)}px)`;
+
+    $('svgRightZone').setAttribute('x', rightX);
+    $('svgRightZone').setAttribute('y', topH);
+    $('svgRightZone').setAttribute('width', rightW);
+    $('svgRightZone').setAttribute('height', botY - topH);
+    $('svgRightHatch').setAttribute('x', rightX);
+    $('svgRightHatch').setAttribute('y', topH);
+    $('svgRightHatch').setAttribute('width', rightW);
+    $('svgRightHatch').setAttribute('height', botY - topH);
+    $('svgRightLine').setAttribute('x1', rightX);
+    $('svgRightLine').setAttribute('x2', rightX);
+    $('svgRightLine').setAttribute('y1', topH);
+    $('svgRightLine').setAttribute('y2', botY);
+
+    $('svgBotZone').setAttribute('y', botY);
+    $('svgBotZone').setAttribute('height', botH);
+    $('svgBotHatch').setAttribute('y', botY);
+    $('svgBotHatch').setAttribute('height', botH);
+    $('svgBotLine').setAttribute('y1', botY);
+    $('svgBotLine').setAttribute('y2', botY);
+    $('svgBotLbl').textContent = `BOTTOM DANGER · ${p.bot}% (${Math.round(1920*p.bot/100)}px)`;
+
+    const safeX = 14, safeY = topH + 6, safeW = rightX - 20, safeH = botY - topH - 12;
+    $('svgSafeRect').setAttribute('x', safeX);
+    $('svgSafeRect').setAttribute('y', safeY);
+    $('svgSafeRect').setAttribute('width', safeW);
+    $('svgSafeRect').setAttribute('height', safeH);
+    $('svgSafeTag').setAttribute('y', safeY + 17);
+
+    const hudTopY = Math.round(H * safeState.top / 100);
+    const topBad = safeState.top < p.top;
+    const hudW = Math.min(322, Math.max(180, Math.round(W * (100 - safeState.right - 7) / 100)));
+    $('svgHudTopBox').setAttribute('x', 22);
+    $('svgHudTopBox').setAttribute('y', hudTopY);
+    $('svgHudTopBox').setAttribute('width', hudW);
+    $('svgHudTopBox').setAttribute('fill', topBad ? 'rgba(255,77,109,0.92)' : 'rgba(16,232,168,0.9)');
+    $('svgHudTopTxt').setAttribute('x', 22 + hudW / 2);
+    $('svgHudTopTxt').setAttribute('y', hudTopY + 21);
+    $('svgHudTopTxt').textContent = topBad ? `HUD TOP ${safeState.top}% · COLLISION` : `HUD TOP ${safeState.top}% · SAFE OK`;
+
+    const hudBotH = 42;
+    const hudBotY = clamp(Math.round(H * (100 - safeState.bot) / 100) - hudBotH, safeY + 50, H - 50);
+    const botBad = safeState.bot < p.bot || safeState.right < p.right;
+    const botBoxW = Math.min(326, Math.round(W * (100 - safeState.right - 5) / 100));
+    $('svgHudBotBox').setAttribute('x', 20);
+    $('svgHudBotBox').setAttribute('y', hudBotY);
+    $('svgHudBotBox').setAttribute('width', botBoxW);
+    $('svgHudBotBox').setAttribute('fill', botBad ? 'rgba(255,77,109,0.92)' : 'rgba(16,232,168,0.9)');
+    $('svgHudBotTxt').setAttribute('x', 20 + botBoxW / 2);
+    $('svgHudBotTxt').setAttribute('y', hudBotY + 25);
+    $('svgHudBotTxt').textContent = botBad ? `CTA/SUB ${safeState.bot}% · BURIED` : `CTA/SUB ${safeState.bot}% · CLEAR OK`;
+
+    const verdictY = Math.max(safeY + 76, 162);
+    $('svgVerdictBg').setAttribute('y', verdictY);
+    $('svgVerdictBg').setAttribute('width', safeW - 12);
+    $('svgVerdictBg').setAttribute('x', safeX + 6);
+    $('svgVerdictBg').setAttribute('fill', safeEval.ok ? 'rgba(16,232,168,0.93)' : 'rgba(255,77,109,0.93)');
+    $('svgVerdictTxt').setAttribute('x', safeX + safeW / 2);
+    $('svgVerdictTxt').setAttribute('y', verdictY + 17);
+    $('svgVerdictTxt').textContent = safeEval.ok
+      ? 'PASS · 9:16 SAFE ZONE CLEAR'
+      : `FAIL · SAFE ZONE BREACH (${safeEval.issues.length})`;
+
+    $('phoneShell').className = 'phone-shell ' + (safeEval.ok ? 'is-pass' : 'is-fail');
+    $('lblTop').textContent = safeState.top + '%';
+    $('lblBot').textContent = safeState.bot + '%';
+    $('lblRight').textContent = safeState.right + '%';
+  }
+
+  /* ---------- Built-In Real Fault Samples (Including <=20KB Real DEFLATE ZIP) ---------- */
+  async function runPresetSample(caseId, mode){
+    activeCaseId = caseId;
+    activeMode = mode;
+
+    // Default Featured Sample: <= 20KB Real DEFLATE ZIP covering 3 High-Frequency Blockers
+    if(caseId === 'typical_rejected_bundle' && mode === 'fault'){
+      const zipBytes = base64ToUint8Array(BUILTIN_FAULT_ZIP_B64);
+      await auditInput({
+        mode:'zip',
+        fileName:'typical-rejected-h5-sample.zip',
+        buffer:zipBytes,
+        safeHint:{ top:6, bot:9, right:10 },
+        caseId,
+        caseState:mode
+      });
+      return;
+    }
+
+    if(caseId === 'typical_rejected_bundle' && mode === 'fixed'){
+      const zipBytes = base64ToUint8Array(BUILTIN_FIXED_ZIP_B64);
+      await auditInput({
+        mode:'zip',
+        fileName:'typical-fixed-h5-sample.zip',
+        buffer:zipBytes,
+        safeHint:{ top:16, bot:27, right:22 },
+        caseId,
+        caseState:mode
+      });
+      return;
+    }
+
+    // Sample 01: Missing Root index.html
+    if(caseId === 'missing_root_index' && mode === 'fault'){
+      const html = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+        <style>body{margin:0;height:100vh;background:linear-gradient(180deg,#29101f,#110c1a);color:#ffe2ea;font-family:system-ui,sans-serif;display:flex;align-items:center;justify-content:center}.box{padding:16px 18px;border-radius:18px;border:2px solid #ff4d6d;background:rgba(255,77,109,.16);text-align:center}.box b{display:block;font-size:15px}.box span{font-size:11px;color:#ffb6c5}</style>
+      </head><body data-hud-top="6" data-hud-bottom="10" data-hud-right="11"><div class="box"><b>404 ENTRY MISSING</b><span>release-v1/index.html</span></div></body></html>`;
+      const zipBytes = buildStoredZip([
+        { name:'release-v1/index.html', data:html },
+        { name:'release-v1/js/game.js', data:'console.log("nested folder build");' },
+        { name:'release-v1/assets/ui_atlas.png', data:makePngHeaderBytes(1024, 1024), reportedUncompressed: 425984 }
+      ]);
+      await auditInput({ mode:'zip', fileName:'sample-01-fault-missing-root-index.zip', buffer:zipBytes, safeHint:{ top:6, bot:10, right:11 }, caseId, caseState:mode });
+      return;
+    }
+
+    if(caseId === 'missing_root_index' && mode === 'fixed'){
+      const html = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+        <style>body{margin:0;height:100vh;background:linear-gradient(180deg,#0b252b,#081521);color:#d6fff2;font-family:system-ui,sans-serif;display:flex;align-items:center;justify-content:center}.box{padding:16px 18px;border-radius:18px;border:2px solid #10e8a8;background:rgba(16,232,168,.15);text-align:center}.box b{display:block;font-size:15px;color:#10e8a8}.box span{font-size:11px;color:#9efae0}</style>
+      </head><body data-hud-top="16" data-hud-bottom="27" data-hud-right="22"><div class="box"><b>ROOT ENTRY OK</b><span>index.html @ ZIP root</span></div></body></html>`;
+      const zipBytes = buildStoredZip([
+        { name:'index.html', data:html },
+        { name:'js/game.js', data:'console.log("flattened root index build");' },
+        { name:'assets/ui_atlas.png', data:makePngHeaderBytes(1024, 1024), reportedUncompressed: 425984 }
+      ]);
+      await auditInput({ mode:'zip', fileName:'sample-01-fixed-root-index-clean.zip', buffer:zipBytes, safeHint:{ top:16, bot:27, right:22 }, caseId, caseState:mode });
+      return;
+    }
+
+    // Sample 02: Case-Sensitive Asset Path Mismatch 404
+    if(caseId === 'case_mismatch_404' && mode === 'fault'){
+      const html = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+        <style>body{margin:0;height:100vh;background:linear-gradient(180deg,#261224,#0f1323);color:#ffe2ea;font-family:system-ui,sans-serif;display:flex;align-items:center;justify-content:center}.box{padding:16px 18px;border-radius:18px;border:2px solid #ff4d6d;background:rgba(255,77,109,.16);text-align:center}.box b{display:block;font-size:15px}.box span{font-size:11px;color:#ffb6c5}</style>
+      </head><body data-hud-top="7" data-hud-bottom="27" data-hud-right="11">
+        <img src="assets/heroidle.png" alt="hero" hidden>
+        <script src="js/bootloader.js"><\/script>
+        <div class="box"><b>LINUX CDN 404</b><span>heroidle.png != HeroIdle.png</span></div>
+      </body></html>`;
+      const bootJs = `const bgmClip = "audio/bgmmain.ogg"; console.log("404 on Linux CDN", bgmClip);`;
+      const zipBytes = buildStoredZip([
+        { name:'index.html', data:html },
+        { name:'js/BootLoader.js', data:bootJs },
+        { name:'assets/HeroIdle.png', data:makePngHeaderBytes(1024, 1024), reportedUncompressed: 524288 },
+        { name:'audio/BgmMain.ogg', data:'OggS-mock-audio-stream', reportedUncompressed: 196608 }
+      ]);
+      await auditInput({ mode:'zip', fileName:'sample-02-fault-asset-case-404.zip', buffer:zipBytes, safeHint:{ top:7, bot:27, right:11 }, caseId, caseState:mode });
+      return;
+    }
+
+    if(caseId === 'case_mismatch_404' && mode === 'fixed'){
+      const html = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+        <style>body{margin:0;height:100vh;background:linear-gradient(180deg,#0b252b,#081521);color:#d6fff2;font-family:system-ui,sans-serif;display:flex;align-items:center;justify-content:center}.box{padding:16px 18px;border-radius:18px;border:2px solid #10e8a8;background:rgba(16,232,168,.15);text-align:center}.box b{display:block;font-size:15px;color:#10e8a8}.box span{font-size:11px;color:#9efae0}</style>
+      </head><body data-hud-top="16" data-hud-bottom="27" data-hud-right="22">
+        <img src="assets/hero_idle.png" alt="hero" hidden>
+        <script src="js/boot_loader.js"><\/script>
+        <div class="box"><b>LINUX PATHS OK</b><span>100% lowercase match</span></div>
+      </body></html>`;
+      const bootJs = `const bgmClip = "audio/bgm_main.ogg"; console.log("exact case match", bgmClip);`;
+      const zipBytes = buildStoredZip([
+        { name:'index.html', data:html },
+        { name:'js/boot_loader.js', data:bootJs },
+        { name:'assets/hero_idle.png', data:makePngHeaderBytes(1024, 1024), reportedUncompressed: 524288 },
+        { name:'audio/bgm_main.ogg', data:'OggS-mock-audio-stream', reportedUncompressed: 196608 }
+      ]);
+      await auditInput({ mode:'zip', fileName:'sample-02-fixed-asset-case-clean.zip', buffer:zipBytes, safeHint:{ top:16, bot:27, right:22 }, caseId, caseState:mode });
+      return;
+    }
+
+    // Sample 03: SharedArrayBuffer Missing Cross-Origin Isolation Headers
+    if(caseId === 'sab_coop_coep' && mode === 'fault'){
+      const html = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+        <style>body{margin:0;height:100vh;background:linear-gradient(180deg,#251120,#0d1222);color:#ffe2ea;font-family:system-ui,sans-serif;display:flex;align-items:center;justify-content:center}.box{padding:16px 18px;border-radius:18px;border:2px solid #ff4d6d;background:rgba(255,77,109,.16);text-align:center}.box b{display:block;font-size:14.5px}.box span{font-size:11px;color:#ffb6c5}</style>
+      </head><body data-hud-top="6" data-hud-bottom="11" data-hud-right="10">
+        <script src="js/engine.pthread.js"><\/script>
+        <div class="box"><b>SAB COOP/COEP ERROR</b><span>SharedArrayBuffer undefined</span></div>
+      </body></html>`;
+      const wasmLoaderJs = [
+        'const ringHeap = new SharedArrayBuffer(1048576);',
+        'const wasmMem = new WebAssembly.Memory({ initial: 256, maximum: 512, shared: true });'
+      ].join('\n');
+      const zipBytes = buildStoredZip([
+        { name:'index.html', data:html },
+        { name:'js/engine.pthread.js', data:wasmLoaderJs },
+        { name:'assets/atlas.png', data:makePngHeaderBytes(1024, 1024), reportedUncompressed: 614400 }
+      ]);
+      await auditInput({ mode:'zip', fileName:'sample-03-fault-sab-missing-coop-coep.zip', buffer:zipBytes, safeHint:{ top:6, bot:11, right:10 }, caseId, caseState:mode });
+      return;
+    }
+
+    const html = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+      <style>body{margin:0;height:100vh;background:linear-gradient(180deg,#0b252b,#081521);color:#d6fff2;font-family:system-ui,sans-serif;display:flex;align-items:center;justify-content:center}.box{padding:16px 18px;border-radius:18px;border:2px solid #10e8a8;background:rgba(16,232,168,.15);text-align:center}.box b{display:block;font-size:15px;color:#10e8a8}.box span{font-size:11px;color:#9efae0}</style>
+    </head><body data-hud-top="16" data-hud-bottom="27" data-hud-right="22">
+      <script src="js/engine.single.js"><\/script>
+      <div class="box"><b>SINGLE-THREAD WASM</b><span>No COOP/COEP required</span></div>
+    </body></html>`;
+    const cleanWasmJs = 'const wasmMem = new WebAssembly.Memory({ initial: 256, maximum: 512 }); console.log("iframe safe");';
+    const zipBytes = buildStoredZip([
+      { name:'index.html', data:html },
+      { name:'js/engine.single.js', data:cleanWasmJs },
+      { name:'assets/atlas.png', data:makePngHeaderBytes(1024, 1024), reportedUncompressed: 614400 }
+    ]);
+    await auditInput({ mode:'zip', fileName:'sample-03-fixed-single-thread-wasm-clean.zip', buffer:zipBytes, safeHint:{ top:16, bot:27, right:22 }, caseId, caseState:mode });
+  }
+
+  /* ---------- Local User File Drop / Browse ---------- */
+  async function handleLocalFile(file){
+    if(!file) return;
+    const lower = file.name.toLowerCase();
+    try{
+      if(lower.endsWith('.zip')){
+        const buf = new Uint8Array(await file.arrayBuffer());
+        await auditInput({ mode:'zip', fileName:file.name, buffer:buf, caseId:'custom_local_zip', caseState:'custom' });
+        showToast(lang === 'zh' ? `已完成本地 ZIP 离线预检：${file.name}` : `Audited local ZIP offline: ${file.name}`);
+      } else if(lower.endsWith('.html') || lower.endsWith('.htm')){
+        const txt = await file.text();
+        await auditInput({ mode:'html', fileName:file.name, htmlText:txt, caseId:'custom_local_html', caseState:'custom' });
+        showToast(lang === 'zh' ? `已完成本地 HTML 离线预检：${file.name}` : `Audited local HTML offline: ${file.name}`);
+      } else {
+        showToast(lang === 'zh' ? '请选择 .zip 或 .html 文件' : 'Please select a .zip or .html file');
+      }
+    }catch(err){
+      showToast((lang === 'zh' ? '解析异常：' : 'Parse error: ') + err.message);
+    }
+  }
+
+  /* ---------- Export & Copy Helpers ---------- */
+  function downloadBlob(name, blob){
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+  function downloadText(name, content, mime){
+    downloadBlob(name, new Blob([content], { type:mime }));
+  }
+
+  async function copyString(str){
+    try{
+      if(navigator.clipboard && navigator.clipboard.writeText){
+        await navigator.clipboard.writeText(str);
+        return true;
+      }
+    }catch(_e){}
+    try{
+      const ta = document.createElement('textarea');
+      ta.value = str;
+      ta.style.position = 'fixed';
+      ta.style.left = '-9999px';
+      document.body.appendChild(ta);
+      ta.select();
+      const ok = document.execCommand('copy');
+      ta.remove();
+      return ok;
+    }catch(_e){
+      return false;
+    }
+  }
+
+  function exportJsonReport(){
+    const p = window.__H5_PREFLIGHT_LAST_REPORT__;
+    if(!p) return;
+    switchReportTab('json');
+    $('reportJsonView').classList.add('exported-highlight');
+    setTimeout(() => $('reportJsonView').classList.remove('exported-highlight'), 1800);
+    downloadText(`h5-preflight-report-${p.source.case_id}-${p.source.state}.json`, JSON.stringify(p, null, 2), 'application/json;charset=utf-8');
+    showToast(lang === 'zh' ? `已导出 JSON 自检报告 (EXIT ${p.verdict.exit_code})` : `Exported JSON report (EXIT ${p.verdict.exit_code})`);
+  }
+
+  function exportHtmlReport(){
+    const p = window.__H5_PREFLIGHT_LAST_REPORT__;
+    const html = window.__H5_PREFLIGHT_LAST_HTML__;
+    if(!p || !html) return;
+    downloadText(`h5-preflight-report-${p.source.case_id}-${p.source.state}.html`, html, 'text/html;charset=utf-8');
+    showToast(lang === 'zh' ? `已导出 HTML 自检报告 (EXIT ${p.verdict.exit_code})` : `Exported standalone HTML report (EXIT ${p.verdict.exit_code})`);
+  }
+
+  function exportTxtReport(){
+    const p = window.__H5_PREFLIGHT_LAST_REPORT__;
+    const txt = window.__H5_PREFLIGHT_LAST_TXT__;
+    if(!p || !txt) return;
+    switchReportTab('txt');
+    $('reportTxtView').classList.add('exported-highlight');
+    setTimeout(() => $('reportTxtView').classList.remove('exported-highlight'), 1800);
+    downloadText(`h5-preflight-report-${p.source.case_id}-${p.source.state}.txt`, txt, 'text/plain;charset=utf-8');
+    showToast(lang === 'zh' ? `已导出文本报告 (.txt)` : `Exported plain-text report (.txt)`);
+  }
+
+  function exportSafeSvg(){
+    const safeEval = evaluateSafeZone();
+    const p = safeEval.preset;
+    const topPx = Math.round(1920 * p.top / 100);
+    const botPx = Math.round(1920 * p.bot / 100);
+    const rightPx = Math.round(1080 * p.right / 100);
+    const svgDoc = `<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1920" viewBox="0 0 1080 1920">
+  <rect x="0" y="0" width="1080" height="${topPx}" fill="#ff4d6d" fill-opacity="0.28"/>
+  <rect x="${1080-rightPx}" y="${topPx}" width="${rightPx}" height="${1920-topPx-botPx}" fill="#ff4d6d" fill-opacity="0.24"/>
+  <rect x="0" y="${1920-botPx}" width="1080" height="${botPx}" fill="#ff4d6d" fill-opacity="0.30"/>
+  <rect x="42" y="${topPx+18}" width="${1080-rightPx-60}" height="${1920-topPx-botPx-36}" rx="20" fill="none" stroke="#10e8a8" stroke-width="6" stroke-dasharray="18 12"/>
+  <text x="64" y="${topPx+64}" fill="#10e8a8" font-family="Consolas,monospace" font-size="30" font-weight="700">SAFE ZONE 1080x1920 (${p.label})</text>
+</svg>`;
+    downloadText(`safe-zone-9x16-${safeState.preset}.svg`, svgDoc, 'image/svg+xml;charset=utf-8');
+    showToast(lang === 'zh' ? '已导出 1080x1920 安全区 SVG 框' : 'Exported 1080x1920 SVG safe-zone frame');
+  }
+
+  function downloadPassBadgeSvg(){
+    const svgDoc = `<svg xmlns="http://www.w3.org/2000/svg" width="270" height="28" viewBox="0 0 270 28" role="img" aria-label="H5 Ship Preflight: PASS · EXIT 0 (6/6 Portals)">
+  <title>H5 Ship Preflight: PASS · EXIT 0 (6/6 Portals · 0B Uploaded)</title>
+  <defs>
+    <linearGradient id="h5pf-left" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#141e33"/><stop offset="100%" stop-color="#0b111e"/></linearGradient>
+    <linearGradient id="h5pf-right" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#114a3e"/><stop offset="100%" stop-color="#0a332b"/></linearGradient>
+    <clipPath id="h5pf-clip"><rect width="270" height="28" rx="6"/></clipPath>
+  </defs>
+  <g clip-path="url(#h5pf-clip)">
+    <rect x="0" y="0" width="122" height="28" fill="url(#h5pf-left)"/>
+    <rect x="122" y="0" width="148" height="28" fill="url(#h5pf-right)"/>
+    <line x1="122" y1="0" x2="122" y2="28" stroke="#1f6f5c" stroke-width="1"/>
+  </g>
+  <rect x="0.5" y="0.5" width="269" height="27" rx="5.5" fill="none" stroke="#1f6f5c" stroke-width="1"/>
+  <path d="M16 6.5L22 8.7V14.2C22 18.1 19.4 21.3 16 22.4C12.6 21.3 10 18.1 10 14.2V8.7L16 6.5Z" fill="#0d3b33" stroke="#10e8a8" stroke-width="1.3" stroke-linejoin="round"/>
+  <path d="M13.3 14.4L15.2 16.3L18.9 12.4" fill="none" stroke="#10e8a8" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="29" y="18" fill="#edf4ff" font-family="ui-monospace,Consolas,monospace" font-size="11" font-weight="700">H5 PREFLIGHT</text>
+  <circle cx="134" cy="14" r="3.2" fill="#10e8a8"/>
+  <text x="143" y="18" fill="#d9fff3" font-family="ui-monospace,Consolas,monospace" font-size="11" font-weight="700">PASS · EXIT 0</text>
+  <rect x="239" y="6.5" width="24" height="15" rx="3.5" fill="#10e8a8" fill-opacity="0.18" stroke="#10e8a8" stroke-width="0.8"/>
+  <text x="251" y="17.2" text-anchor="middle" fill="#10e8a8" font-family="ui-monospace,Consolas,monospace" font-size="9.5" font-weight="700">6/6</text>
+</svg>`;
+    downloadText('preflight-pass-badge.svg', svgDoc, 'image/svg+xml;charset=utf-8');
+    showToast(lang === 'zh' ? '已下载 preflight-pass-badge.svg' : 'Downloaded preflight-pass-badge.svg');
+  }
+
+  /* ---------- Card-Free Rule Request Helper ---------- */
+  function wireRuleRequest(){
+    const form = $('ruleReqForm');
+    const link = $('ghRuleLink');
+    const syncUrl = () => {
+      const portal = $('inPortal').value;
+      const symptom = ($('inSymptom').value || '').trim();
+      const params = new URLSearchParams(window.location.search);
+      const src = (params.get('src') || 'sample_badge_v2').replace(/[^a-z0-9_-]/gi, '').slice(0, 24);
+      const title = `[Rule-Request][${src}] ${portal}: ${symptom.slice(0, 56)}`;
+      const body = `Target Portals: ${portal}\nRejection Symptom: ${symptom}\nSource: ${src}`;
+      link.href = `https://github.com/yinxingchen/h5-ship-preflight/issues/new?title=${encodeURIComponent(title)}&body=${encodeURIComponent(body)}`;
+    };
+    $('inPortal').addEventListener('change', syncUrl);
+    $('inSymptom').addEventListener('input', syncUrl);
+    syncUrl();
+
+    form.addEventListener('submit', e => {
+      e.preventDefault();
+      syncUrl();
+      const res = $('reqResult');
+      res.textContent = lang === 'zh'
+        ? '已生成规则需求草稿，点击右侧「提交免费 GitHub Issue」即可带入标题与报错描述（免费开放，无需绑卡）。'
+        : 'Prepared rule request draft. Click "Open Free GitHub Issue" to submit directly ($0 free, no card).';
+      res.classList.add('show');
+    });
+  }
+
+  /* ---------- Language Switch ---------- */
+  function applyLang(){
+    const dict = I18N[lang];
+    document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
+    $('langBtn').textContent = lang === 'zh' ? 'EN' : '中文';
+    document.querySelectorAll('[data-i18n]').forEach(el => {
+      const k = el.getAttribute('data-i18n');
+      if(dict[k] !== undefined){
+        if(k === 'dzCompactTxt') el.innerHTML = dict[k];
+        else el.textContent = dict[k];
+      }
+    });
+    const opts = lang === 'zh'
+      ? {
+          safePreset:['Shorts / TikTok (12/22/18%)','Reels (14/24/16%)','微信 / 抖音 (11/23/18%)'],
+          inPortal:['itch.io / Poki / CrazyGames','微信小游戏 / 抖音 H5','YouTube Playables / Playgama']
+        }
+      : {
+          safePreset:['Shorts / TikTok (12/22/18%)','Reels (14/24/16%)','WeChat / Douyin (11/23/18%)'],
+          inPortal:['itch.io / Poki / CrazyGames','WeChat MiniGame / Douyin H5','YouTube Playables / Playgama']
+        };
+    Object.keys(opts).forEach(id => {
+      const sel = $(id);
+      if(sel) Array.from(sel.options).forEach((o, i) => { if(opts[id][i]) o.textContent = opts[id][i]; });
+    });
+    $('toast').classList.remove('show');
+    $('toast').textContent = '';
+    renderAll();
+  }
+
+  function formatBytes(b){
+    if(b >= 1024*1024) return (b/(1024*1024)).toFixed(2) + ' MiB';
+    if(b >= 1024) return (b/1024).toFixed(1) + ' KB';
+    return b + ' B';
+  }
+  function escapeHtml(s){
+    return String(s).replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+  }
+  let toastTimer = null;
+  function showToast(msg){
+    const t = $('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => t.classList.remove('show'), 2500);
+  }
+
+  function switchReportTab(tab){
+    activeReportTab = tab;
+    $('tabReportTable').classList.toggle('active', tab === 'table');
+    $('tabReportJson').classList.toggle('active', tab === 'json');
+    $('tabReportTxt').classList.toggle('active', tab === 'txt');
+    $('reportTableView').classList.toggle('hidden', tab !== 'table');
+    $('reportJsonView').classList.toggle('hidden', tab !== 'json');
+    $('reportTxtView').classList.toggle('hidden', tab !== 'txt');
+  }
+
+  /* ---------- Event Wiring ---------- */
+  $('btnRunTypicalFault').addEventListener('click', async () => {
+    await runPresetSample('typical_rejected_bundle', 'fault');
+    showToast(lang === 'zh'
+      ? `已在 ${currentReport.elapsedMs} ms 内完成 5.9 KB 典型打回坏包试跑（拦截 3 项错误）`
+      : `Scanned 5.9 KB rejected H5 sample in ${currentReport.elapsedMs} ms (3 blockers)`);
+  });
+
+  document.querySelectorAll('.sample-card').forEach(btn => {
+    btn.addEventListener('click', () => runPresetSample(btn.getAttribute('data-case'), activeMode));
+  });
+  $('btnStateFault').addEventListener('click', () => runPresetSample(activeCaseId, 'fault'));
+  $('btnStateFixed').addEventListener('click', () => runPresetSample(activeCaseId, 'fixed'));
+  $('btnQuickFlip').addEventListener('click', () => runPresetSample(activeCaseId, activeMode === 'fault' ? 'fixed' : 'fault'));
+
+  $('btnCopyReadmeBadge').addEventListener('click', async () => {
+    await copyString(README_BADGE_MD);
+    window.__H5_PREFLIGHT_LAST_COPIED_BADGE__ = README_BADGE_MD;
+    const btn = $('btnCopyReadmeBadge');
+    const prev = btn.textContent;
+    btn.textContent = lang === 'zh' ? '已复制 README 过检徽章' : 'Copied README Pass Badge';
+    setTimeout(() => { btn.textContent = I18N[lang].btnCopyReadmeBadge; }, 2000);
+    showToast(lang === 'zh'
+      ? '已复制 README 过检 Markdown 徽章（含 itch.io 直达链接）'
+      : 'Copied README pass Markdown badge with itch.io link');
+  });
+  $('btnDownloadBadgeSvg').addEventListener('click', downloadPassBadgeSvg);
+
+  $('btnDownloadSampleZip').addEventListener('click', e => {
+    e.stopPropagation();
+    const bytes = base64ToUint8Array(BUILTIN_FAULT_ZIP_B64);
+    downloadBlob('typical-rejected-h5-sample.zip', new Blob([bytes], { type:'application/zip' }));
+    showToast(lang === 'zh' ? `已下载典型打回坏包样本 (${BUILTIN_FAULT_ZIP_BYTES} B)` : `Downloaded sample ZIP (${BUILTIN_FAULT_ZIP_BYTES} B)`);
+  });
+
+  $('tabReportTable').addEventListener('click', () => switchReportTab('table'));
+  $('tabReportJson').addEventListener('click', () => switchReportTab('json'));
+  $('tabReportTxt').addEventListener('click', () => switchReportTab('txt'));
+
+  $('btnTopExportJson').addEventListener('click', exportJsonReport);
+  $('btnBannerExportJson').addEventListener('click', exportJsonReport);
+  $('btnExportJson').addEventListener('click', exportJsonReport);
+
+  $('btnTopExportHtml').addEventListener('click', exportHtmlReport);
+  $('btnBannerExportHtml').addEventListener('click', exportHtmlReport);
+  $('btnExportHtml').addEventListener('click', exportHtmlReport);
+
+  $('btnExportTxt').addEventListener('click', exportTxtReport);
+  $('btnExportSvg').addEventListener('click', exportSafeSvg);
+
+  $('btnCopyTxt').addEventListener('click', async () => {
+    const txt = window.__H5_PREFLIGHT_LAST_TXT__ || '';
+    await copyString(txt);
+    showToast(lang === 'zh' ? '已复制纯文本自检报告' : 'Copied plain-text report');
+  });
+
+  $('langBtn').addEventListener('click', () => { lang = lang === 'zh' ? 'en' : 'zh'; applyLang(); });
+
+  const dz = $('dropzone');
+  const fi = $('fileInput');
+  dz.addEventListener('click', () => fi.click());
+  dz.addEventListener('keydown', e => { if(e.key === 'Enter' || e.key === ' '){ e.preventDefault(); fi.click(); } });
+  fi.addEventListener('change', e => { if(e.target.files && e.target.files[0]) handleLocalFile(e.target.files[0]); e.target.value = ''; });
+  ['dragenter','dragover'].forEach(ev => dz.addEventListener(ev, e => { e.preventDefault(); dz.classList.add('dragover'); }));
+  ['dragleave','drop'].forEach(ev => dz.addEventListener(ev, e => { e.preventDefault(); dz.classList.remove('dragover'); }));
+  dz.addEventListener('drop', e => {
+    const file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+    if(file) handleLocalFile(file);
+  });
+
+  $('safePreset').addEventListener('change', e => { safeState.preset = e.target.value; renderAll(); });
+  $('rngTop').addEventListener('input', e => { safeState.top = parseInt(e.target.value,10); renderAll(); });
+  $('rngBot').addEventListener('input', e => { safeState.bot = parseInt(e.target.value,10); renderAll(); });
+  $('rngRight').addEventListener('input', e => { safeState.right = parseInt(e.target.value,10); renderAll(); });
+
+  document.querySelectorAll('[data-copy]').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      const el = $(btn.getAttribute('data-copy'));
+      if(!el) return;
+      await copyString(el.textContent);
+      showToast(lang === 'zh' ? '已复制命令' : 'Copied command');
+    });
+  });
+
+  wireRuleRequest();
+  runPresetSample('typical_rejected_bundle', 'fault');
+})();
+</script>
+</body>
+</html>

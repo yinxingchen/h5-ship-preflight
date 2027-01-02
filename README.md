@@ -4,140 +4,118 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-3776AB.svg)](pyproject.toml)
 
-**Zero-dependency Python CLI & library to catch multi-portal HTML5 game packaging rejections and short-video promo media mistakes before you upload.**
+![H5 Ship Preflight 8秒红绿对比实测：前4秒红字拦截错包与9:16安全区越界，后4秒6个平台全绿通过](dist-media/preflight-8s-compare.gif)
 
-Shipping one HTML5 / WebGL game across **CrazyGames**, **Poki**, **Playgama**, **itch.io**, **WeChat MiniGame**, and **TapTap H5** repeatedly fails on subtle, portal-specific traps: root-absolute `/assets/...` paths breaking under portal subpaths, Windows `\` separators inside `.zip` headers failing on Linux CDNs, unapproved third-party `<script>` tags blocked by sandbox CSP, accidentally bundled `.env` / `.map` files, oversized `>4096px` sprite atlases turning black on mobile GPUs, or promo videos rejected due to non-square `SAR` (`!= 1:1`), clipped audio, and subtitles hidden behind `9:16` feed buttons.
+`h5-ship-preflight` 是一款按 MIT 协议免费开源的 H5 游戏发版预检工具。发包前在本地跑一遍，可查出包体体积、路径大小写、贴图超限和外链问题。它也支持检查短视频安全区，减少平台提审后的来回返工。
 
-`h5-ship-preflight` validates both **static build bundles** (`check-build`) and **promo videos** (`check-media`) locally in milliseconds—with **zero third-party Python dependencies**, structured JSON output, and CI-ready exit codes.
+- **在线拖拽试检（GitHub Pages）**：<https://yinxingchen.github.io/h5-ship-preflight/>
+- **itch.io 在线试跑页**：<https://fenghou-games.itch.io/h5-ship-preflight>
+- **免费与隐私说明**：采用 [MIT License](LICENSE) 开源，个人与商业项目均免费，0 元无收款门槛。网页端与命令行全在本地运行，工程代码和美术素材 0 字节上传。
 
----
-
-## 中文简介 (Chinese Overview)
-
-`h5-ship-preflight` 是一款**纯 Python 标准库（零第三方运行时重依赖）**的 H5 游戏多平台发版合规预检与短视频画幅安全区校验命令行工具，专为独立游戏开发者与 CI/CD 流水线设计：
-
-- **`check-build`（多渠道包体静态合规预检）**：直接扫描构建目录或 `.zip` 发布包，内置 **CrazyGames**、**Poki**、**Playgama**（含 YouTube Playables 分发预算）、**itch.io**、**微信小游戏（WeChat MiniGame）** 与 **TapTap H5** 六大渠道规则——一次性拦截总包/单文件超限、ZIP 内 Windows 反斜杠 `\`、根目录绝对路径 `/assets/...`、Linux CDN 大小写不一致 404、违规外链脚本、跨端残留 API（如 `wx.navigateToMiniProgram`）、敏感文件与密钥泄露（`.env` / `.git` / `.map` / 私钥 / 本机绝对路径）以及超限音图与超大贴图尺寸。
-- **`check-media`（宣传视频规格与短视频安全区校验）**：支持 **`9:16`**（竖版短视频流）、**`20:9`**（全面屏手机实机宽画幅）与 **`16:9`**（商店横版宣传片/悬停预览片）分辨率校验、强制 **`SAR 1:1` 方形像素**检测、帧率（FPS 与 VFR 变帧率预警）、EBU R128 音频响度（`LUFS` / `dBTP` 真峰值）检测、UI/字幕安全区遮挡计算，并支持一键导出 SVG 安全区参考蒙版（`--export-safe-guide`）。内置纯 Python MP4 容器兜底解析器，在无 `ffprobe` 环境下仍可完成基础流校验。
+手头没有现成构建包时，可直接打开上方在线页。点击内置样例按钮就能试跑一份被打回的 H5 坏包，几毫秒给出红字报错与修复建议。
 
 ---
 
-## Key Features
+## 6 大 H5 渠道 ZIP 提审常见报错对照
 
-1. **Multi-Portal Build Linter (`check-build`)**
-   - Works directly on an unpacked build folder or a `.zip` archive (in-memory stream inspection with Zip-Slip and decompression-bomb guards).
-   - **6 Built-in Portal Profiles**: `crazygames`, `poki`, `playgama`, `itchio`, `wechat-minigame`, `taptap-h5` (or `--platform all`).
-   - **Relative Path Trap Detection**: Flags `/assets/...` root-absolute URLs, Windows `\` backslashes in HTML/CSS/JS and raw ZIP headers, `file://` paths, `../` bundle escapes, unencoded spaces, missing local assets, and case-mismatched filenames (`hero.png` vs `Hero.png`).
-   - **Sandbox & External Script Gate**: Flags mixed-content `http://` and third-party scripts while honoring official portal SDK domains (`sdk.crazygames.com`, `game-cdn.poki.com`, `bridge.playgama.com`) and custom `--allow-script-domain` flags.
-   - **Leak & Asset Hygiene**: Catches `.env`, `.git/`, `*.pem`/`*.key`, `*.map`, `.DS_Store`, `.psd`/`.blend`, credential tokens, local workstation paths, uncompressed `.wav`/`.bmp` bloat, and `>4096px` (`>2048px` on MiniGame) textures via a built-in binary image header parser.
+把一款 H5 或 WebGL 游戏发往多个渠道时，退件大多出在路径、包体、贴图和脚本限制。下面列出内置的 6 个渠道上限与常见报错原因：
 
-2. **Promo Media & Short-Video Safe-Zone Validator (`check-media`)**
-   - Supports **`9:16`**, **`20:9`** (landscape & `9:20` portrait), and **`16:9`** presets (or `--aspect auto`).
-   - Verifies **resolution**, **even pixel dimensions**, **`SAR 1:1` (square pixels)**, **minimum FPS & VFR drift**, and **H.264 `yuv420p`** compatibility.
-   - Measures **EBU R128 integrated loudness (`LUFS`)** and **True Peak (`dBTP`)** when `ffmpeg` is available on `PATH`, with an automatic pure-stdlib `.mp4` / `.mov` parser fallback when `ffprobe` is not installed.
-   - Validates HUD/caption bounding boxes (`--ui-box label:x,y,w,h`) against short-video UI chrome margins and exports visual **SVG safe-zone guides** (`--export-safe-guide guide.svg`).
+| 渠道标识 | 必需入口文件 | ZIP 上限 | 解压上限 / 预警线 | 单文件上限 | 贴图边长上限 | 允许的外链脚本域名 | 高频提审退件报错 |
+| :--- | :--- | :---: | :---: | :---: | :---: | :--- | :--- |
+| `crazygames` | `index.html` | 250 MiB | 250 MiB（>50 预警） | 100 MiB | 4096 px | `sdk.crazygames.com` | 根目录缺 `index.html`、引用了未放行的第三方 CDN 脚本 |
+| `poki` | `index.html` | 100 MiB | 100 MiB（>20 预警） | 30 MiB | 4096 px | `game-cdn.poki.com` | `/assets/...` 根绝对路径在子目录下 404、图集超 4096 px 移动端黑块 |
+| `playgama` | `index.html` | 30 MiB | 30 MiB（>15 预警） | 15 MiB | 4096 px | `bridge.playgama.com` | 未压缩音频或大图撑爆 30 MiB 总包预算（含 YouTube Playables 规范） |
+| `itchio` | `index.html` | 500 MiB | 500 MiB（<=1000 文件） | 200 MiB | 4096 px | 外部脚本仅给警告 | Windows 打包带入反斜杠 `\`、Linux 服务器上文件名大小写不匹配 404 |
+| `wechat-minigame` | `game.js`, `game.json` | 20 MiB | 30 MiB（主包 >4 预警） | 4 MiB | 2048 px | 无（禁止远程脚本） | 主包超过 4 MiB、单张贴图超 2048 px、误打入 `.env` 或 `.map` 调试文件 |
+| `taptap-h5` | `index.html` | 20 MiB | 40 MiB（>15 预警） | 10 MiB | 4096 px | 无（禁止远程脚本） | 代码里残留 `wx.*` 微信专有接口、总包或单文件超出 20 MiB / 10 MiB |
+
+扫描 `.zip` 或构建目录时，工具还会检查 ZIP 路径穿越、本机绝对路径、私钥与 `.git` 泄露。针对 `9:16`、`20:9`、`16:9` 宣传视频，也支持核验分辨率、方形像素（`SAR 1:1`）、帧率、响度（`LUFS`）与安全区遮挡。
 
 ---
 
-## Installation
+## 两种使用方式
 
-Requires **Python 3.10+**. Optional: install `ffmpeg` (`ffprobe` + `ffmpeg`) on `PATH` for full stream & EBU R128 loudness analysis.
+### 方式一：浏览器直接拖拽检测（零安装）
+
+打开 [GitHub Pages 在线预检页](https://yinxingchen.github.io/h5-ship-preflight/) 或 [itch.io 商店页](https://fenghou-games.itch.io/h5-ship-preflight)：
+
+1. 拖入本地 `.zip` 发布包或单文件 `.html`，也可先点首屏内置坏包样例体验。
+2. 几毫秒内查看 6 个平台的通过情况、红字阻断项、9:16 竖屏安全区叠加预览和修复建议。
+3. 导出本地 JSON 或离线 HTML 自检报告。全部转绿通过后，可直接复制 README 过检徽章。
+
+### 方式二：命令行与 CI 接入（纯 Python 标准库）
+
+命令行版仅需 Python 3.10+，无第三方运行时依赖。如需完整视频流与音频响度检查，可额外在系统 `PATH` 中安装 `ffmpeg`。
 
 ```bash
+# 克隆并安装
 git clone https://github.com/yinxingchen/h5-ship-preflight.git
 cd h5-ship-preflight
 python -m pip install .
-```
 
----
-
-## Quickstart
-
-### 1. Inspect Supported Portals & Video Presets
-
-```bash
+# 查看内置渠道与视频安全区预设
 h5-ship-preflight list-platforms
 h5-ship-preflight list-media-presets
-```
 
-### 2. Validate an HTML5 Build Folder or `.zip` Archive
-
-```bash
-# Validate a clean web build across web portals
+# 检查单个或多个渠道的构建目录 / ZIP 包
 h5-ship-preflight check-build examples/clean-h5-game --platform crazygames,poki,playgama,itchio,taptap-h5
-
-# Validate a WeChat MiniGame package
 h5-ship-preflight check-build examples/wechat-minigame-clean --platform wechat-minigame
-
-# Run on the intentionally flawed sample to see diagnostics & exit code 1
 h5-ship-preflight check-build examples/flawed-h5-game --platform crazygames,taptap-h5
 
-# Emit structured JSON for CI pipelines
+# 输出结构化 JSON 供 CI 使用
 h5-ship-preflight check-build dist/my-game.zip --platform playgama --strict --format json --output reports/build-preflight.json
 ```
 
-### 3. Validate `9:16`, `20:9`, and `16:9` Promo Videos & Safe Zones
+检查宣传视频与 9:16 字幕/HUD 安全区并导出 SVG 辅助框：
 
 ```bash
-# Optional: generate demo MP4 clips locally (requires ffmpeg)
-python examples/generate_demo_videos.py --out-dir build/demo-media
-
-# Check a 9:16 short video (60fps, SAR 1:1, LUFS window) + verify subtitle & HUD boxes + export SVG safe guide
-h5-ship-preflight check-media build/demo-media/promo_9x16_1080x1920_60fps.mp4 \
+h5-ship-preflight check-media promo_9x16_1080x1920_60fps.mp4 \
   --aspect 9:16 \
   --min-fps 60 \
   --ui-box "subtitle:100,1300,760,140" \
   --ui-box "score_hud:120,260,320,90" \
-  --export-safe-guide build/demo-media/safe_guide_9x16.svg
-
-# Check 20:9 mobile ultrawide capture and 16:9 store trailer
-h5-ship-preflight check-media build/demo-media/promo_20x9_2400x1080_60fps.mp4 --aspect 20:9 --min-fps 60
-h5-ship-preflight check-media build/demo-media/promo_16x9_1920x1080_60fps.mp4 --aspect 16:9 --format json
+  --export-safe-guide safe_guide_9x16.svg
 ```
 
 ---
 
-## Built-in Platform Matrix
+## 短视频与商店预览图安全区预设
 
-| Platform Key | Entry Files | Max ZIP | Max Uncompressed | Max Single File | Max Texture | Default Allowed External SDK Host |
-| :--- | :--- | :---: | :---: | :---: | :---: | :--- |
-| `crazygames` | `index.html` | 250 MiB | 250 MiB *(warn >50)* | 100 MiB | 4096 px | `sdk.crazygames.com` |
-| `poki` | `index.html` | 100 MiB | 100 MiB *(warn >20)* | 30 MiB | 4096 px | `game-cdn.poki.com` |
-| `playgama` | `index.html` | 30 MiB | 30 MiB *(warn >15)* | 15 MiB | 4096 px | `bridge.playgama.com` |
-| `itchio` | `index.html` | 500 MiB | 500 MiB *(<=1000 files)* | 200 MiB | 4096 px | *(custom external scripts warn only)* |
-| `wechat-minigame` | `game.js`, `game.json` | 20 MiB | 30 MiB *(warn >4 main)* | 4 MiB | 2048 px | *(none — remote scripts prohibited)* |
-| `taptap-h5` | `index.html` | 20 MiB | 40 MiB *(warn >15)* | 10 MiB | 4096 px | *(none — blocks residual `wx.*` calls)* |
-
----
-
-## Short-Video & Storefront Safe-Zone Presets
-
-| Preset | Recommended Resolution | Min Resolution | Unsafe Top | Unsafe Bottom | Unsafe Left | Unsafe Right | Primary Use Case |
+| 预设 | 推荐分辨率 | 最低分辨率 | 顶部禁区 | 底部禁区 | 左侧禁区 | 右侧禁区 | 适用场景 |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :--- |
-| `9:16` | `1080x1920` | `720x1280` | `12.5%` | `22.0%` | `4.5%` | `14.0%` | TikTok, YouTube Shorts, Reels, WeChat Channels, TapTap feed |
-| `20:9` | `2400x1080` | `1600x720` | `5.0%` | `7.0%` | `6.0%` | `6.0%` | Modern mobile full-screen landscape gameplay (camera punch-hole & home bar) |
-| `16:9` | `1920x1080` | `1280x720` | `5.0%` | `10.0%` | `5.0%` | `5.0%` | Landscape store trailers & portal hover previews |
+| `9:16` | `1080x1920` | `720x1280` | `12.5%` | `22.0%` | `4.5%` | `14.0%` | 抖音、视频号、TikTok、YouTube Shorts、TapTap 竖版流 |
+| `20:9` | `2400x1080` | `1600x720` | `5.0%` | `7.0%` | `6.0%` | `6.0%` | 全面屏手机横版录屏（避让挖孔与底部手势条） |
+| `16:9` | `1920x1080` | `1280x720` | `5.0%` | `10.0%` | `5.0%` | `5.0%` | 商店横版宣传片与悬停预览视频 |
 
 ---
 
-## CI Exit Codes & GitHub Actions Integration
+## 命令行退出码与 GitHub Actions 示例
 
-| Exit Code | Meaning |
+| 退出码 | 含义 |
 | :---: | :--- |
-| `0` | All checks passed (warnings permitted unless `--strict` is set). |
-| `1` | One or more `error`-severity compliance violations were found. |
-| `2` | `--strict` mode failed on `warning`-severity findings, or invalid CLI arguments / missing target path. |
-
-Example GitHub Actions step:
+| `0` | 全部检查通过（未开启 `--strict` 时允许保留 warning）。 |
+| `1` | 存在至少 1 项 `error` 级别阻断问题。 |
+| `2` | `--strict` 模式下存在 `warning`，或命令行参数与目标路径无效。 |
 
 ```yaml
-- name: Preflight H5 bundle & trailer
+- name: Preflight H5 bundle and trailer
   run: |
     pip install git+https://github.com/yinxingchen/h5-ship-preflight.git@v0.1.0
     h5-ship-preflight check-build dist/web-bundle.zip --platform crazygames,poki,playgama,taptap-h5 --strict
     h5-ship-preflight check-media promo/trailer_16x9.mp4 --aspect 16:9 --min-fps 60
 ```
 
-## Author & License
+---
 
-Created and maintained by **Xingchen Yin** ([@yinxingchen](https://github.com/yinxingchen)).  
+## English Overview
+
+`h5-ship-preflight` is a free, MIT-licensed offline linter for HTML5 game ZIP bundles and promo videos.
+
+- Online drag-and-drop checker (0 bytes uploaded): <https://yinxingchen.github.io/h5-ship-preflight/>
+- itch.io live page: <https://fenghou-games.itch.io/h5-ship-preflight>
+- Zero-dependency Python 3.10+ CLI (`check-build` for CrazyGames, Poki, Playgama, itch.io, WeChat MiniGame, and TapTap H5; `check-media` for `9:16`, `20:9`, and `16:9` safe zones, `SAR 1:1`, FPS, and EBU R128 loudness).
+
+## Author and License
+
+Created and maintained by Xingchen Yin ([@yinxingchen](https://github.com/yinxingchen)).
 Released under the [MIT License](LICENSE).
